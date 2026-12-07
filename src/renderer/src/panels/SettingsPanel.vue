@@ -1,0 +1,170 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { game, state, updateSettings } from '../store'
+import { getLeagues } from '../tradeData'
+import { DEFAULT_GUIDE_ANCHOR, FONTS, type FontId, type Settings } from '../../../shared/settings'
+import { NO_THEME, themeFor, themesFor } from '../../../shared/themes'
+import { computed } from 'vue'
+import { tr } from '../../../shared/i18n'
+
+const themes = computed(() => themesFor(game.value.id))
+const currentTheme = computed(() => themeFor(game.value.id, state.settings?.themes?.[game.value.id])?.id ?? NO_THEME)
+const setTheme = (id: string) => updateSettings({ themes: { ...state.settings!.themes, [game.value.id]: id } })
+
+const s = state.settings!
+const leagues = ref<{ id: string; text: string }[]>([])
+const leagueError = ref<string | null>(null)
+const logPath = ref(s.clientLogPath)
+
+onMounted(async () => {
+  try {
+    leagues.value = await getLeagues()
+  } catch (e: any) {
+    leagueError.value = tr('No se pudo cargar la lista de ligas (¿sin conexión?).')
+  }
+})
+
+const hotkeyLabels: Record<keyof Settings['hotkeys'], string> = {
+  toggleOverlay: tr('Mostrar / ocultar overlay'),
+  priceCheck: tr('Price check (objeto bajo el cursor)'),
+  leveling: tr('Guía de leveo (panel completo)'),
+  layouts: tr('Layouts de la zona actual'),
+  guidePrev: tr('Guía: página anterior'),
+  guideNext: tr('Guía: página siguiente'),
+  regex: 'Regex',
+  pob: 'Path of Building',
+  pobCompare: tr('Comparar objeto con mi build (bajo el cursor)'),
+}
+
+/** Convierte una pulsación en un acelerador de Electron ("CommandOrControl+Shift+D"). */
+function captureHotkey(key: keyof Settings['hotkeys'], e: KeyboardEvent) {
+  e.preventDefault()
+  if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return
+  if (e.key === 'Backspace' || e.key === 'Delete') {
+    updateSettings({ hotkeys: { ...state.settings!.hotkeys, [key]: '' } })
+    return
+  }
+  const parts: string[] = []
+  if (e.ctrlKey) parts.push('CommandOrControl')
+  if (e.altKey) parts.push('Alt')
+  if (e.shiftKey) parts.push('Shift')
+  let k = e.code.startsWith('Key') ? e.code.slice(3) : e.code.startsWith('Digit') ? e.code.slice(5) : e.key
+  if (k === ' ') k = 'Space'
+  if (k.length === 1) k = k.toUpperCase()
+  parts.push(k)
+  updateSettings({ hotkeys: { ...state.settings!.hotkeys, [key]: parts.join('+') } })
+  ;(e.target as HTMLInputElement).blur()
+}
+
+const pretty = (a: string) => a.replace('CommandOrControl', 'Ctrl')
+
+</script>
+
+<template>
+  <div>
+    <h2>{{ $t('Ajustes') }}</h2>
+
+    <h3>{{ $t('Liga') }}</h3>
+    <select :value="state.settings!.league" @change="updateSettings({ league: ($event.target as HTMLSelectElement).value })">
+      <option value="">{{ $t('Automática (liga de desafío actual)') }}</option>
+      <option v-if="state.settings!.league && !leagues.some((l) => l.id === state.settings!.league)" :value="state.settings!.league">
+        {{ state.settings!.league }}
+      </option>
+      <option v-for="l in leagues" :key="l.id" :value="l.id">{{ l.text }}</option>
+    </select>
+    <p v-if="leagueError" class="muted small">{{ leagueError }}</p>
+
+    <h3>{{ $t('Apariencia') }}</h3>
+    <p class="muted small">{{ $t('Fondo para {name}. Cada juego recuerda el suyo.', { name: game.name }) }}</p>
+    <div class="themes">
+      <button
+        v-for="t in themes"
+        :key="t.id"
+        :class="['theme', { on: currentTheme === t.id }]"
+        :style="{ backgroundImage: `url('themes/${t.file}')`, backgroundPosition: t.position ?? '50% 50%' }"
+        @click="setTheme(t.id)"
+      >
+        <span>{{ t.name }}</span>
+      </button>
+      <button :class="['theme', 'plain', { on: currentTheme === NO_THEME }]" @click="setTheme(NO_THEME)"><span>{{ $t('Sin fondo') }}</span></button>
+    </div>
+    <label class="row small" style="gap: 8px; margin-top: 12px">
+      <span style="width: 120px">{{ $t('Oscurecer fondo') }}</span>
+      <input type="range" min="0.15" max="0.9" step="0.05" style="width: 220px" :value="state.settings!.bgDim" @input="updateSettings({ bgDim: Number(($event.target as HTMLInputElement).value) })" />
+      <span class="muted">{{ Math.round(state.settings!.bgDim * 100) }}%</span>
+    </label>
+    <label class="row small" style="gap: 8px; margin-top: 8px">
+      <span style="width: 120px">{{ $t('Fuente') }}</span>
+      <select style="width: 320px" :value="state.settings!.font" @change="updateSettings({ font: ($event.target as HTMLSelectElement).value as FontId })">
+        <option v-for="(f, id) in FONTS" :key="id" :value="id">{{ f.label }}</option>
+      </select>
+    </label>
+
+    <h3>{{ $t('Atajos de teclado') }}</h3>
+    <p class="muted small">{{ $t('Haz clic en un atajo y pulsa la combinación nueva. Retroceso para quitarlo. Solo funcionan con el juego en primer plano.') }}</p>
+    <div v-for="(label, key) in hotkeyLabels" :key="key" class="row hk">
+      <span class="grow">{{ label }}</span>
+      <input
+        class="kbd-input"
+        readonly
+        :value="pretty(state.settings!.hotkeys[key])"
+        placeholder="—"
+        @keydown="captureHotkey(key, $event)"
+      />
+    </div>
+
+    <h3>{{ $t('Client.txt (guía de leveo)') }}</h3>
+    <p class="small">
+      <span v-if="state.logPath" class="ok">{{ $t('✓ Leyendo {logPath}', { logPath: state.logPath }) }}</span>
+      <span v-else class="muted">{{ $t('No encontrado automáticamente.') }}</span>
+    </p>
+    <div class="row">
+      <input v-model="logPath" class="grow" :placeholder="`…\\${game.installDirs[0]}\\logs\\Client.txt`" />
+      <button class="btn" @click="updateSettings({ clientLogPath: logPath })">{{ $t('Guardar') }}</button>
+    </div>
+    <template v-if="game.features.leveling">
+    <h3>{{ $t('Caja de la guía') }}</h3>
+    <label class="row small" style="gap: 6px">
+      <input type="checkbox" :checked="state.settings!.guideBox" @change="updateSettings({ guideBox: ($event.target as HTMLInputElement).checked })" />
+      {{ $t('Mostrar la caja de la guía encima del juego (arrástrala por la cabecera para moverla)') }}
+    </label>
+    <label class="row small" style="gap: 8px; margin-top: 8px">
+      <span>{{ $t('Tamaño') }}</span>
+      <input type="range" min="0.7" max="1.6" step="0.05" style="width: 200px" :value="state.settings!.guideBoxScale" @change="updateSettings({ guideBoxScale: Number(($event.target as HTMLInputElement).value) })" />
+      <span class="muted">{{ Math.round(state.settings!.guideBoxScale * 100) }}%</span>
+      <button class="btn sm ghost" @click="updateSettings({ guideBoxAnchor: { ...DEFAULT_GUIDE_ANCHOR }, guideBoxScale: 1 })">{{ $t('Restablecer posición') }}</button>
+    </label>
+    </template>
+
+    <h3>{{ $t('Avanzado') }}</h3>
+    <label class="field">
+      <span>{{ $t('Título de la ventana del juego (reinicia la app al cambiarlo)') }}</span>
+      <input :value="state.settings!.windowTitle" @change="updateSettings({ windowTitle: ($event.target as HTMLInputElement).value })" />
+    </label>
+
+    <h3>{{ $t('Acerca de') }}</h3>
+    <p class="muted small">
+      {{ $t('PoE Totally Tool es un proyecto libre y open source. No está afiliado ni respaldado por Grinding Gear Games. No lee la memoria del juego ni automatiza acciones: solo usa el texto que el juego copia al portapapeles, el archivo Client.txt y la API pública de trade.') }}
+    </p>
+  </div>
+</template>
+
+<style scoped>
+.themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.theme {
+  position: relative; aspect-ratio: 16 / 9; border-radius: 10px; border: 2px solid var(--line-2); cursor: pointer;
+  background-size: cover; background-color: #0b0a09; overflow: hidden; padding: 0; font: inherit;
+  transition: border-color 0.15s, transform 0.15s;
+}
+.theme:hover { border-color: var(--gold); transform: translateY(-1px); }
+.theme.on { border-color: var(--gold-2); box-shadow: 0 0 0 1px var(--gold-2), 0 0 18px rgba(232, 200, 115, 0.25); }
+.theme span {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 8px 5px; text-align: left; font-size: 12.5px; color: #f2ede6;
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.85));
+}
+.theme.plain { background: repeating-linear-gradient(135deg, #14110e 0 8px, #0f0d0b 8px 16px); }
+.theme.plain span { background: none; text-align: center; top: 50%; bottom: auto; transform: translateY(-50%); padding: 0; color: var(--muted); }
+.hk { padding: 4px 0; border-bottom: 1px solid var(--line); }
+.kbd-input { width: 200px; text-align: center; font-family: Consolas, monospace; cursor: pointer; }
+.kbd-input:focus { border-color: var(--gold); background: var(--bg-3); }
+</style>

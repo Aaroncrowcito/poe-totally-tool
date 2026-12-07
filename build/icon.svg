@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+  <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#f4efe6"/>
+    <stop offset="0.42" stop-color="#cbc4b8"/>
+    <stop offset="0.5" stop-color="#8d857a"/>
+    <stop offset="1" stop-color="#5a534b"/>
+  </linearGradient>
+  <linearGradient id="steelEdge" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#9a6b5e"/>
+    <stop offset="1" stop-color="#3b1410"/>
+  </linearGradient>
+  <radialGradient id="ruby" cx="0.4" cy="0.35" r="0.75">
+    <stop offset="0" stop-color="#ff7a62"/>
+    <stop offset="0.45" stop-color="#d0211a"/>
+    <stop offset="1" stop-color="#5c0806"/>
+  </radialGradient>
+  <radialGradient id="ember" cx="0.5" cy="0.5" r="0.5">
+    <stop offset="0" stop-color="#c0261c" stop-opacity="0.55"/>
+    <stop offset="1" stop-color="#c0261c" stop-opacity="0"/>
+  </radialGradient>
+    <radialGradient id="bg" cx="0.5" cy="0.45" r="0.7">
+      <stop offset="0" stop-color="#3a1612"/>
+      <stop offset="0.6" stop-color="#160d0b"/>
+      <stop offset="1" stop-color="#0a0706"/>
+    </radialGradient>
+  </defs>
+  <rect x="6" y="6" width="244" height="244" rx="52" fill="url(#bg)" stroke="#5a2a20" stroke-width="4"/>
+  <rect x="16" y="16" width="224" height="224" rx="44" fill="none" stroke="url(#steelEdge)" stroke-width="2" opacity="0.7"/>
+  <circle cx="128" cy="140" r="70" fill="url(#ember)"/>
+  
+  <g stroke="#140b09" stroke-width="5" stroke-linejoin="round" paint-order="stroke">
+    <!-- barra superior con remates en punta -->
+    <path fill="url(#steel)" d="M30 58 L226 58 L212 74 L212 90 L196 84 L60 84 L44 90 L44 74 Z"/>
+    <!-- troncos con pies ensanchados -->
+    <path fill="url(#steel)" d="M84 84 L108 84 L106 178 L120 198 L72 198 L86 178 Z"/>
+    <path fill="url(#steel)" d="M148 84 L172 84 L170 178 L184 198 L136 198 L150 178 Z"/>
+    <!-- punta central bajo la barra -->
+    <path fill="url(#steel)" d="M116 84 L140 84 L128 104 Z"/>
+  </g>
+  <!-- rombo rojo con su engaste -->
+  <path d="M128 112 L150 140 L128 168 L106 140 Z" fill="#140b09"/>
+  <path d="M128 116 L147 140 L128 164 L109 140 Z" fill="url(#steel)"/>
+  <path d="M128 123 L141 140 L128 157 L115 140 Z" fill="url(#ruby)" stroke="#2a0705" stroke-width="1.5"/>
+  <path d="M128 126 L134 136 L128 133 L122 136 Z" fill="#ffd2c4" opacity="0.55"/>
+</svg>

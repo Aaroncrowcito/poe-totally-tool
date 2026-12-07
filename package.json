@@ -1,0 +1,81 @@
+{
+  "name": "poe-totally-tool",
+  "version": "0.1.0",
+  "author": "PoE Totally Tool contributors",
+  "description": "Overlay libre y open source para Path of Exile y Path of Exile 2: precios, leveo, layouts, notas y regex. No afiliado a Grinding Gear Games.",
+  "license": "MIT",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "test": "vitest run",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json",
+    "dist": "electron-vite build && electron-builder --win",
+    "start": "electron-vite build && electron . --standalone",
+    "icon": "node scripts/make-icon.mjs"
+  },
+  "dependencies": {
+    "@fontsource/alegreya-sans": "^5.3.0",
+    "@fontsource/cinzel": "^5.3.0",
+    "@fontsource/crimson-pro": "^5.3.0",
+    "electron-overlay-window": "^5.0.1",
+    "electron-updater": "^6.8.11",
+    "koffi": "^3.4.0",
+    "lucide-vue-next": "^1.0.0",
+    "uiohook-napi": "^1.5.5"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "pathofexile-dat": "^16.0.1",
+    "typescript": "^5.8.0",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2",
+    "vue": "^3.5.47",
+    "vue-tsc": "^3.3.14"
+  },
+  "build": {
+    "appId": "org.poetotallytool.app",
+    "productName": "PoE Totally Tool",
+    "copyright": "Copyright © PoE Totally Tool contributors. No afiliado a Grinding Gear Games.",
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "files": [
+      "out/**/*"
+    ],
+    "asarUnpack": [
+      "**/*.node"
+    ],
+    "npmRebuild": false,
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "PoE Totally Tool",
+      "artifactName": "PoE-Totally-Tool-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "PoE-Totally-Tool-${version}-portable.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Aaroncrowcito",
+        "repo": "poe-totally-tool"
+      }
+    ]
+  }
+}

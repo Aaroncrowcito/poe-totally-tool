@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" width="1200" height="600">
+  <defs>
+  <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#f4efe6"/>
+    <stop offset="0.42" stop-color="#cbc4b8"/>
+    <stop offset="0.5" stop-color="#8d857a"/>
+    <stop offset="1" stop-color="#5a534b"/>
+  </linearGradient>
+  <linearGradient id="steelEdge" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#9a6b5e"/>
+    <stop offset="1" stop-color="#3b1410"/>
+  </linearGradient>
+  <radialGradient id="ruby" cx="0.4" cy="0.35" r="0.75">
+    <stop offset="0" stop-color="#ff7a62"/>
+    <stop offset="0.45" stop-color="#d0211a"/>
+    <stop offset="1" stop-color="#5c0806"/>
+  </radialGradient>
+  <radialGradient id="ember" cx="0.5" cy="0.5" r="0.5">
+    <stop offset="0" stop-color="#c0261c" stop-opacity="0.55"/>
+    <stop offset="1" stop-color="#c0261c" stop-opacity="0"/>
+  </radialGradient></defs>
+  <ellipse cx="600" cy="300" rx="280" ry="190" fill="url(#ember)"/>
+  <g fill="url(#steel)" stroke="#140b09" stroke-width="4" stroke-linejoin="round" paint-order="stroke"><path d="M560 245 Q 395 110 230 150 Q 415 160 560 271 Z"/><path d="M550 269 Q 405 168 260 200 Q 425 214 550 292 Z"/><path d="M540 293 Q 415 226 290 250 Q 435 268 540 313 Z"/><path d="M530 317 Q 425 284 320 300 Q 445 322 530 334 Z"/><path d="M520 341 Q 435 342 350 350 Q 455 376 520 355 Z"/></g>
+  <g transform="translate(1200 0) scale(-1 1)"><g fill="url(#steel)" stroke="#140b09" stroke-width="4" stroke-linejoin="round" paint-order="stroke"><path d="M560 245 Q 395 110 230 150 Q 415 160 560 271 Z"/><path d="M550 269 Q 405 168 260 200 Q 425 214 550 292 Z"/><path d="M540 293 Q 415 226 290 250 Q 435 268 540 313 Z"/><path d="M530 317 Q 425 284 320 300 Q 445 322 530 334 Z"/><path d="M520 341 Q 435 342 350 350 Q 455 376 520 355 Z"/></g></g>
+  <!-- marco en punta detrás del emblema -->
+  <path d="M600 138 L762 300 L600 462 L438 300 Z" fill="#1a0e0b" stroke="url(#steelEdge)" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M600 166 L734 300 L600 434 L466 300 Z" fill="#2a0f0c" stroke="#140b09" stroke-width="3"/>
+  <g transform="translate(453 153) scale(1.15)">
+  <g stroke="#140b09" stroke-width="5" stroke-linejoin="round" paint-order="stroke">
+    <!-- barra superior con remates en punta -->
+    <path fill="url(#steel)" d="M30 58 L226 58 L212 74 L212 90 L196 84 L60 84 L44 90 L44 74 Z"/>
+    <!-- troncos con pies ensanchados -->
+    <path fill="url(#steel)" d="M84 84 L108 84 L106 178 L120 198 L72 198 L86 178 Z"/>
+    <path fill="url(#steel)" d="M148 84 L172 84 L170 178 L184 198 L136 198 L150 178 Z"/>
+    <!-- punta central bajo la barra -->
+    <path fill="url(#steel)" d="M116 84 L140 84 L128 104 Z"/>
+  </g>
+  <!-- rombo rojo con su engaste -->
+  <path d="M128 112 L150 140 L128 168 L106 140 Z" fill="#140b09"/>
+  <path d="M128 116 L147 140 L128 164 L109 140 Z" fill="url(#steel)"/>
+  <path d="M128 123 L141 140 L128 157 L115 140 Z" fill="url(#ruby)" stroke="#2a0705" stroke-width="1.5"/>
+  <path d="M128 126 L134 136 L128 133 L122 136 Z" fill="#ffd2c4" opacity="0.55"/></g>
+  <text x="600" y="116" text-anchor="middle" font-family="'Fontin SmallCaps', 'Fontin', 'Cinzel', Georgia, serif" font-size="72" font-weight="700"
+        fill="url(#steel)" stroke="#140b09" stroke-width="5" paint-order="stroke" letter-spacing="2">PoE</text>
+  <!-- cinta del nombre -->
+  <path d="M150 505 L230 470 L970 470 L1050 505 L970 540 L230 540 Z" fill="#1a0e0b" stroke="url(#steelEdge)" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M110 505 L150 492 L150 518 Z M1090 505 L1050 492 L1050 518 Z" fill="url(#ruby)" stroke="#140b09" stroke-width="2"/>
+  <text x="600" y="530" text-anchor="middle" font-family="'Fontin SmallCaps', 'Fontin', 'Cinzel', Georgia, serif" font-size="74" font-weight="700"
+        fill="url(#steel)" stroke="#140b09" stroke-width="5" paint-order="stroke" letter-spacing="6">Totally Tool</text>
+</svg>

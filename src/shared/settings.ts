@@ -1,0 +1,172 @@
+import type { RawGuide } from './guide'
+import { initialState, type LevelingState } from './leveling'
+import { defaultSpeedrun } from './speedrun'
+import { GAMES, type GameId } from './games'
+import { tr } from './i18n'
+
+/** Identificadores de los módulos/paneles del overlay. */
+export type PanelId = 'home' | 'price' | 'leveling' | 'layouts' | 'regex' | 'pob' | 'craft' | 'economy' | 'market' | 'help' | 'settings'
+
+export interface RegexPreset {
+  id: string
+  name: string
+  regex: string
+  /** Atajo opcional que pega el regex en la búsqueda del stash. */
+  hotkey?: string
+}
+
+export interface Settings {
+  /** Juego elegido. null = todavía no se ha elegido (se pregunta al abrir la app). */
+  game: GameId | null
+  /** Ajustes propios de cada juego mientras no es el activo (ver switchGame). */
+  byGame: Partial<Record<GameId, Partial<GameFields>>>
+  league: string
+  /** Título de la ventana del juego al que se engancha el overlay. */
+  windowTitle: string
+  clientLogPath: string
+  hotkeys: {
+    toggleOverlay: string
+    priceCheck: string
+    leveling: string
+    layouts: string
+    guidePrev: string
+    guideNext: string
+    regex: string
+    pob: string
+    pobCompare: string
+  }
+  regexPresets: RegexPreset[]
+  /** Guía importada por el usuario (formato Exile UI). null = guía incluida. */
+  customGuide: RawGuide | null
+  leveling: LevelingState
+  /** Caja compacta de la guía encima del juego. */
+  guideBox: boolean
+  /** Punto de anclaje de la caja: centro de su borde inferior (% de la pantalla). La caja crece hacia arriba. */
+  guideBoxAnchor: { x: number; y: number }
+  guideBoxScale: number
+  /** Cronómetro de speedrun encima del juego: esquina inferior izquierda en % de la ventana, y tamaño. */
+  speedrunTimerAnchor: { x: number; y: number }
+  speedrunTimerScale: number
+  /** Fuente de la interfaz. */
+  font: FontId
+  /** Imagen de portada elegida por el usuario para cada juego (ruta local en la carpeta de la app). */
+  covers: Partial<Record<GameId, string>>
+  /** Tema (fondo) elegido para cada juego; 'none' = sin fondo. */
+  themes: Partial<Record<GameId, string>>
+  /** Cuánto se oscurece el fondo (0 = nada, 1 = negro). */
+  bgDim: number
+  /** Ya se vio (o se saltó) el tutorial de la primera vez. */
+  tutorialDone: boolean
+  /** Idioma de la app (y del contenido del juego, con los textos oficiales del juego). */
+  locale: Locale
+}
+
+export type Locale = 'en' | 'es'
+
+export type FontId = 'fontin' | 'fontin-sc' | 'alegreya-sans' | 'crimson' | 'system'
+export const FONTS: Record<FontId, { label: string; css: string }> = {
+  fontin: { label: tr('Fontin (oficial de Path of Exile)'), css: "'Fontin', 'Alegreya Sans', 'Segoe UI', sans-serif" },
+  'fontin-sc': { label: 'Fontin SmallCaps (oficial, versalitas)', css: "'Fontin SmallCaps', 'Fontin', sans-serif" },
+  'alegreya-sans': { label: 'Alegreya Sans', css: "'Alegreya Sans', 'Segoe UI', sans-serif" },
+  crimson: { label: 'Crimson Pro (serif)', css: "'Crimson Pro', Georgia, serif" },
+  system: { label: 'Segoe UI (sistema)', css: "'Segoe UI', system-ui, sans-serif" },
+}
+/** Encima de la barra de experiencia, centrada. */
+export const DEFAULT_GUIDE_ANCHOR = { x: 50, y: 95.5 }
+/** Encima del cinturón de frascos, a la derecha del orbe de vida. */
+export const DEFAULT_TIMER_ANCHOR = { x: 12.5, y: 85 }
+
+export const DEFAULT_SETTINGS: Settings = {
+  game: null,
+  byGame: {},
+  league: '',
+  windowTitle: 'Path of Exile 2',
+  clientLogPath: '',
+  hotkeys: {
+    toggleOverlay: 'Shift+Space',
+    priceCheck: 'CommandOrControl+D',
+    leveling: 'F2',
+    layouts: 'F3',
+    guidePrev: 'CommandOrControl+F1',
+    guideNext: 'CommandOrControl+F2',
+    regex: 'CommandOrControl+Shift+R',
+    pob: 'CommandOrControl+Shift+B',
+    pobCompare: 'CommandOrControl+Shift+D',
+  },
+  regexPresets: [],
+  customGuide: null,
+  leveling: initialState(),
+  guideBox: true,
+  guideBoxAnchor: { ...DEFAULT_GUIDE_ANCHOR },
+  guideBoxScale: 1,
+  speedrunTimerAnchor: { ...DEFAULT_TIMER_ANCHOR },
+  speedrunTimerScale: 1.3,
+  font: 'fontin-sc',
+  covers: {},
+  themes: {},
+  bgDim: 0.55,
+  tutorialDone: false,
+  locale: 'en',
+}
+
+export function mergeSettings(saved: Partial<Settings> & Record<string, any> | undefined): Settings {
+  const s: Settings = {
+    ...DEFAULT_SETTINGS,
+    ...saved,
+    hotkeys: { ...DEFAULT_SETTINGS.hotkeys, ...(saved?.hotkeys ?? {}) },
+  }
+  // Migración desde la primera versión (guía por nombres de zona).
+  if (!s.leveling || typeof (s.leveling as any).page !== 'number') s.leveling = initialState()
+  s.leveling = withSpeedrun(s.leveling)
+  delete (s as any).guide
+  delete (s as any).levelingMiniBar
+  delete (s as any).guideBoxPos // antes era la esquina superior izquierda
+  // Notas y Buscar se quitaron en la 0.3.
+  delete (s as any).notes
+  delete (s.hotkeys as any).notes
+  delete (s.hotkeys as any).lookup
+  for (const g of Object.values(s.byGame ?? {})) delete (g as any)?.notes
+  // 'alegreya' y 'fontin' eran las opciones anteriores: pasan a la fuente oficial.
+  if (!(s.font in FONTS)) s.font = 'fontin-sc'
+  if (s.locale !== 'en' && s.locale !== 'es') s.locale = 'en'
+  // Alt+F1/Alt+F2 (los de antes de la 0.8.2) los usa el overlay de NVIDIA: pasan a Ctrl+F1/Ctrl+F2.
+  if (s.hotkeys.guidePrev === 'Alt+F1') s.hotkeys.guidePrev = 'CommandOrControl+F1'
+  if (s.hotkeys.guideNext === 'Alt+F2') s.hotkeys.guideNext = 'CommandOrControl+F2'
+  return s
+}
+
+// ---------- Ajustes por juego ----------
+// Los campos de GAME_KEYS son del juego activo. Al cambiar de juego se guardan en
+// byGame[juego anterior] y se cargan los del nuevo, así el resto de la app no cambia.
+
+export const GAME_KEYS = ['league', 'windowTitle', 'clientLogPath', 'leveling', 'customGuide', 'regexPresets'] as const
+export type GameFields = Pick<Settings, (typeof GAME_KEYS)[number]>
+
+export function gameDefaults(game: GameId): GameFields {
+  return {
+    league: '',
+    windowTitle: GAMES[game].windowTitle,
+    clientLogPath: '',
+    leveling: initialState(),
+    customGuide: null,
+    regexPresets: [],
+  }
+}
+
+/** Campos del speedrun (0.3) en estados de leveo guardados por versiones anteriores. */
+export function withSpeedrun(l: LevelingState): LevelingState {
+  return { ...l, splits: l.splits ?? {}, speedrun: { ...defaultSpeedrun(), ...(l.speedrun ?? {}) } }
+}
+
+export function switchGame(s: Settings, to: GameId): Settings {
+  if (s.game === to) return s
+  // Sin juego elegido, los ajustes que ya hubiera eran de PoE2 (versiones anteriores).
+  const from: GameId = s.game ?? 'poe2'
+  const current = Object.fromEntries(GAME_KEYS.map((k) => [k, s[k]])) as GameFields
+  const byGame = { ...s.byGame, [from]: current }
+  if (from === to) return { ...s, game: to, byGame: { ...s.byGame } }
+  const next = { ...gameDefaults(to), ...(byGame[to] ?? {}) }
+  delete byGame[to]
+  next.leveling = withSpeedrun(next.leveling)
+  return { ...s, ...next, game: to, byGame }
+}
