@@ -9,6 +9,25 @@ regex y progreso. Algunos módulos solo existen en un juego (ver tabla).
 
 > No está afiliado ni respaldado por Grinding Gear Games.
 
+## Descargar
+
+**[⬇ Descargar la última versión](https://github.com/Aaroncrowcito/poe-totally-tool/releases/latest)** (Windows 10/11)
+
+En esa página, en **Assets**, baja **solo uno** de estos dos archivos:
+
+| Archivo | Para quién |
+|---|---|
+| `PoE-Totally-Tool-Setup-<versión>.exe` | **Recomendado.** Instalador: crea el acceso directo y la app se actualiza sola. |
+| `PoE-Totally-Tool-<versión>-portable.exe` | Sin instalar: un solo `.exe` que se abre con doble clic. Avisa de las versiones nuevas, pero se bajan a mano. |
+
+El resto de archivos (`.blockmap`, `latest.yml`, `Source code`) no hacen falta: son para el actualizador y el código fuente.
+
+**Aviso de Windows:** la app no está firmada, así que al abrirla Windows puede mostrar "Windows protegió su PC".
+Pulsa **Más información → Ejecutar de todas formas**.
+
+**Antes de jugar:** pon el juego en **ventana sin bordes** (en pantalla completa exclusiva el overlay no se ve).
+Al cerrar la ventana principal, la app sigue en la bandeja del sistema con el overlay activo. Para salir: clic derecho en el icono → Salir.
+
 ## Módulos
 
 | Módulo | Atajo por defecto | Qué hace |
@@ -25,24 +44,9 @@ regex y progreso. Algunos módulos solo existen en un juego (ver tabla).
 
 Los atajos se cambian en **Ajustes** y solo están activos con el juego en primer plano.
 
-## Requisitos
-
-- Windows 10/11 y Node.js 20 o superior
-- El juego en **ventana sin bordes** (en pantalla completa exclusiva el overlay no se ve)
-
-## Instalar
-
-`npm run dist` genera en `dist/`:
-
-- `PoE-Totally-Tool-Setup-<versión>.exe`: instalador con acceso directo en el escritorio.
-- `PoE-Totally-Tool-<versión>-portable.exe`: un solo ejecutable, sin instalar.
-
-Actualizaciones: la versión instalada se actualiza sola desde las releases de GitHub (botón "Reiniciar y actualizar"); la portable avisa y descarga el exe nuevo. Cada release debe llevar `PoE-Totally-Tool-Setup-<versión>.exe`, su `.blockmap`, `latest.yml` y el portable.
-
-Al cerrar la ventana principal, la app sigue en la bandeja del sistema con el overlay activo. Para salir: clic derecho en el icono → Salir.
-Windows SmartScreen puede avisar porque el ejecutable no está firmado ("Más información" → "Ejecutar de todas formas").
-
 ## Desarrollo
+
+Hace falta Windows 10/11 y Node.js 20 o superior.
 
 ```powershell
 npm install
@@ -52,6 +56,12 @@ npx electron . --standalone             # (tras npm run build) abre también la 
 npm test                                # tests del parser, trade, log, leveo, regex, PoB y crafteo
 npm run dist                            # instalador .exe en dist/
 ```
+
+### Publicar una versión
+
+`npm run dist` genera en `dist/` el instalador (`PoE-Totally-Tool-Setup-<versión>.exe`) y la portable
+(`PoE-Totally-Tool-<versión>-portable.exe`). Cada release de GitHub debe llevar el instalador, su `.blockmap`,
+`latest.yml` y la portable: la versión instalada se actualiza sola con ellos y la portable avisa y baja el exe nuevo.
 
 ## Arquitectura
 

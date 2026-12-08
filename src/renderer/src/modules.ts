@@ -1,5 +1,5 @@
 // Registro de módulos: añadir una herramienta nueva = añadir una entrada aquí.
-import { computed, h, markRaw, ref, type Component, type FunctionalComponent } from 'vue'
+import { computed, h, markRaw, ref, watch, type Component, type FunctionalComponent } from 'vue'
 import { tr } from '../../shared/i18n'
 // Iconos: arte oficial de Path of Exile 2 (interfaz del juego y objetos), uno por herramienta.
 import homeArt from './assets/icons/home.png' // Icono de ciudad del mapa del mundo (AreaNodeTown), recortado sin el marco
@@ -81,8 +81,11 @@ export const menuModules = computed(() => modules.value.filter((m) => !m.hidden)
 /** Tutorial abierto (se abre solo la primera vez y desde Ayuda). */
 export const tutorialOpen = ref(false)
 
-/** Panel abierto (lo comparten la barra lateral, Inicio y el overlay). */
-export const activePanel = ref<PanelId>('home')
+/** Panel abierto (lo comparten la barra lateral, Inicio y el overlay). Se recuerda mientras la ventana está
+ *  abierta, para que al recargarla (por ejemplo, al cambiar de idioma) se quede en el mismo sitio. */
+const PANEL_KEY = 'poe-companion.panel'
+export const activePanel = ref<PanelId>((sessionStorage.getItem(PANEL_KEY) as PanelId | null) ?? 'home')
+watch(activePanel, (p) => sessionStorage.setItem(PANEL_KEY, p))
 
 /** "CommandOrControl+Shift+X" -> "Ctrl+Shift+X" */
 export const prettyKey = (accel?: string) => (accel ?? '').replace(/CommandOrControl|CmdOrCtrl/g, 'Ctrl')
