@@ -96,11 +96,41 @@ export function onAreaEntered(
       // Las páginas hasta esta quedan completadas: splits del speedrun.
       next = completePages(pages, next, state.page, i, variant, now)
       next.page = nextVisible(pages, i + 1)
-      break
+      return next
     }
     seen++
   }
+  // La zona no está en los próximos pasos: la guía se ha quedado atrás (o es un personaje nuevo).
+  const far = resyncPage(pages, state.page, id)
+  if (far !== null) next.page = far
   return next
+}
+
+/** Primera zona de la campaña: entrar en ella es empezar un personaje nuevo. */
+const CAMPAIGN_START = 'g1_1'
+/** Pasos del principio en los que volver a la primera zona no se toma como personaje nuevo. */
+const NEW_CHARACTER_MARGIN = 6
+/** Pueblos y escondites: se visitan en cualquier momento, así que no sirven para saber por dónde vas. */
+const isHub = (id: string) => /town|hideout/i.test(id)
+
+/**
+ * Recoloca la guía cuando la zona en la que entras no está en los próximos pasos:
+ *  - Zona de más adelante en la guía (la guía se reinició o jugaste sin la app): salta al paso de después de
+ *    la primera vez que la guía va a esa zona. Los pueblos y escondites no cuentan.
+ *  - Primera zona de la campaña con la guía avanzada (personaje nuevo): vuelve al principio.
+ *  - Zona de antes (vuelves a por algo): no se mueve.
+ * Devuelve la página nueva o null si no hay que moverla.
+ */
+export function resyncPage(pages: GuidePage[], from: number, areaId: string): number | null {
+  const id = areaId.toLowerCase()
+  const first = nextVisible(pages, 0)
+  // Al principio del acto 1 se puede volver a la primera zona: solo se reinicia con la guía ya avanzada.
+  if (id === CAMPAIGN_START) return from > first + NEW_CHARACTER_MARGIN ? first : null
+  if (isHub(id)) return null
+  for (let i = Math.max(0, from); i < pages.length; i++) {
+    if (pages[i].visible && pages[i].target === id) return nextVisible(pages, i + 1)
+  }
+  return null
 }
 
 /** Fin de una pantalla de carga: si el run estaba esperando, empieza ahora (ya puedes moverte). */

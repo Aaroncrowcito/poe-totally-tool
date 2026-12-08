@@ -143,6 +143,7 @@ const pretty = (a: string) => a.replace('CommandOrControl', 'Ctrl')
     </label>
 
     <h3>{{ $t('Acerca de') }}</h3>
+    <p v-if="state.update?.current" class="small">{{ $t('Versión {version}', { version: state.update.current }) }}{{ state.update.portable ? ' · ' + $t('portable') : '' }}</p>
     <p class="muted small">
       {{ $t('PoE Totally Tool es un proyecto libre y open source. No está afiliado ni respaldado por Grinding Gear Games. No lee la memoria del juego ni automatiza acciones: solo usa el texto que el juego copia al portapapeles, el archivo Client.txt y la API pública de trade.') }}
     </p>

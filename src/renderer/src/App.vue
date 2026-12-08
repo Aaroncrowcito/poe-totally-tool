@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch, watchEffect } from 'vue'
 import { ChevronDown, X } from 'lucide-vue-next'
-import { api, game, initStore, mode, state } from './store'
+import { api, game, initStore, mode, state, updateSettings } from './store'
 import { FONTS } from '../../shared/settings'
 import { themeFor } from '../../shared/themes'
 import { activePanel, modules, prettyKey, tutorialOpen, type ModuleDef } from './modules'
 import Tutorial from './components/Tutorial.vue'
 import LangSwitch from './components/LangSwitch.vue'
-import { syncLocale } from './i18n'
+import { locale, syncLocale } from './i18n'
 import GuideBox from './components/GuideBox.vue'
 import OverlayTimer from './components/OverlayTimer.vue'
 import UpdateChip from './components/UpdateChip.vue'
@@ -76,7 +76,12 @@ onMounted(async () => {
   syncLocale(() => state.settings?.locale)
   ready.value = true
   // La primera vez (con el juego ya elegido) se enseña el tutorial.
-  if (mode === 'window' && !state.settings?.tutorialDone) tutorialOpen.value = true
+  // Queda marcado como visto al enseñarlo: si se cierra la ventana a medias no vuelve a salir (está en Ayuda).
+  // Si la ventana se va a recargar por el idioma, se espera a después de la recarga.
+  if (mode === 'window' && state.settings && !state.settings.tutorialDone && state.settings.locale === locale.value) {
+    tutorialOpen.value = true
+    updateSettings({ tutorialDone: true })
+  }
   offs.push(
     api.onPanelShow(({ panel, payload: p }) => {
       activePanel.value = panel
@@ -140,6 +145,7 @@ onUnmounted(() => {
         <div class="logo">
           <img class="mark" src="./assets/ui/logo-mark.svg" alt="" />
           {{ $t('PoE Totally Tool') }}
+          <small v-if="state.update?.current" :title="$t('Versión de la app')">v{{ state.update.current }}</small>
         </div>
         <template v-if="state.settings?.game">
           <button class="chip game" :title="$t('Cambiar de juego')" @click="pickingGame = !pickingGame">

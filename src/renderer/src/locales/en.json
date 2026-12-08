@@ -1563,5 +1563,8 @@
   "Orden y niveles por defecto": "Default order and levels",
   "No se pudo leer la lista de builds ({e}). Vuelve a abrir esta pestaña.": "Couldn't read the build list ({e}). Open this tab again.",
   "Abrir la carpeta de la app": "Open the app folder",
-  "Bienvenido a PoE Totally Tool": "Welcome to PoE Totally Tool"
+  "Bienvenido a PoE Totally Tool": "Welcome to PoE Totally Tool",
+  "Versión de la app": "App version",
+  "Versión {version}": "Version {version}",
+  "portable": "portable"
 }

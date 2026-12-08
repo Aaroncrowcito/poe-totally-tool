@@ -117,6 +117,37 @@ describe('leveling: avance', () => {
     expect(s.page).toBe(after)
   })
 
+  const vis = pages.filter((p) => p.visible)
+  const pageOf = (target: string) => pages.findIndex((p) => p.visible && p.target === target)
+
+  it('se recoloca si apareces en una zona mucho más adelante', () => {
+    let s = { ...initialState(), page: nextVisible(pages, 0) }
+    // Guía en el primer paso, pero el personaje ya está en el acto 2 (Valle de los Titanes).
+    s = onAreaEntered(pages, s, 'g2_6', 22, 1000)
+    expect(s.page).toBe(nextVisible(pages, pageOf('g2_6') + 1))
+    // Y desde ahí sigue avanzando con normalidad.
+    const target = pages[s.page].target
+    if (target) expect(onAreaEntered(pages, s, target, 23, 2000).page).toBeGreaterThan(s.page)
+  })
+
+  it('los pueblos no recolocan la guía', () => {
+    const s = { ...initialState(), page: nextVisible(pages, 0) }
+    expect(onAreaEntered(pages, s, 'g3_town', 30, 1000).page).toBe(s.page)
+    expect(onAreaEntered(pages, s, 'hideoutfelled', 30, 1000).page).toBe(s.page)
+  })
+
+  it('volver a una zona anterior no mueve la guía', () => {
+    const at = pageOf('g2_6') + 1
+    const s = { ...initialState(), page: at }
+    expect(onAreaEntered(pages, s, 'g1_12', 10, 1000).page).toBe(at)
+  })
+
+  it('personaje nuevo: la primera zona con la guía avanzada vuelve al principio', () => {
+    const s = { ...initialState(), page: pageOf('g3_5') }
+    expect(onAreaEntered(pages, s, 'g1_1', 1, 1000).page).toBe(nextVisible(pages, 0))
+    expect(vis.length).toBeGreaterThan(100)
+  })
+
   it('timers por acto', () => {
     let s = initialState()
     s = onAreaEntered(pages, s, 'g1_1', 1, 0)
