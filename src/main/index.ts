@@ -6,6 +6,7 @@ import './i18n'
 import { loadSettings, saveSettings } from './settingsStore'
 import { setTradeGame, tradeApi } from './tradeApi'
 import { ClientLogWatcher, findClientLog } from './clientLogWatcher'
+import { foregroundIsGame } from './gameWindow'
 import { copyItemUnderCursor, pasteIntoStashSearch } from './gameInput'
 import { initialState, nextVisible, onAreaEntered, onZoneLoaded, prevVisible, type LevelingState } from '../shared/leveling'
 import { completePages, onAway, onBack, onMenuInput, togglePause, type MenuInput, type SplitMode } from '../shared/speedrun'
@@ -58,6 +59,15 @@ const webPreferences = {
   nodeIntegration: false,
 }
 
+/** La librería del overlay se ha enganchado a una ventana que no es el juego (mismo título). */
+let onForeignWindow = false
+function hideOnForeignWindow() {
+  gameFocused = false
+  ;(OverlayController as unknown as { targetHasFocus: boolean }).targetHasFocus = false
+  if (alive(overlayWin) && !overlayActive) overlayWin!.hide()
+  syncShortcuts()
+}
+
 function createOverlayWindow() {
   const s = loadSettings()
   overlayWin = new BrowserWindow({
@@ -68,11 +78,23 @@ function createOverlayWindow() {
   loadRenderer(overlayWin, 'overlay')
 
   OverlayController.events.on('attach', () => {
+    // Otra ventana con el mismo título (p. ej. Propiedades del juego en Steam): no es el juego.
+    if (!foregroundIsGame()) {
+      onForeignWindow = true
+      hideOnForeignWindow()
+      return
+    }
+    onForeignWindow = false
     gameAttached = true
     broadcast('game:status', { attached: true })
     boxInteractive = false // la librería acaba de poner "ignorar ratón": se reevalúa
   })
   OverlayController.events.on('detach', () => {
+    // Se ha cerrado la otra ventana, no el juego: no cuenta como salir del juego.
+    if (onForeignWindow) {
+      onForeignWindow = false
+      return
+    }
     gameAttached = false
     gameFocused = false
     // Juego cerrado: el cronómetro del speedrun se para.
@@ -83,6 +105,7 @@ function createOverlayWindow() {
     syncShortcuts()
   })
   OverlayController.events.on('focus', () => {
+    if (onForeignWindow || !foregroundIsGame()) return hideOnForeignWindow()
     gameFocused = true
     boxInteractive = false
     syncShortcuts()
@@ -237,11 +260,18 @@ function syncShortcuts() {
 // ---------- Client.txt / leveo ----------
 
 let saveTimer: NodeJS.Timeout | null = null
+/** Si no se encuentra Client.txt, se vuelve a buscar cada minuto (juego instalado o disco conectado después). */
+let logRetry: NodeJS.Timeout | null = null
 function startLogWatcher() {
+  if (logRetry) clearTimeout(logRetry)
+  logRetry = null
   const s = loadSettings()
   const path = findClientLog(s.game ?? 'poe2', s.clientLogPath)
   broadcast('log:status', { path })
-  if (!path) return
+  if (!path) {
+    logRetry = setTimeout(startLogWatcher, 60_000)
+    return
+  }
   logWatcher.start(path)
 }
 

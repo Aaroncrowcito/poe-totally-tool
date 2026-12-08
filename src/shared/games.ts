@@ -78,17 +78,35 @@ export const GAME_IDS = Object.keys(GAMES) as GameId[]
 
 export const gameInfo = (id: GameId | null | undefined): GameInfo => GAMES[id ?? 'poe2'] ?? GAMES.poe2
 
-/** Rutas habituales de Client.txt en Windows para un juego. La primera que exista se usa. */
-export function clientLogCandidates(id: GameId): string[] {
-  const roots = ['C:', 'D:', 'E:', 'F:']
-  const bases = [
-    'Program Files (x86)\\Steam\\steamapps\\common',
-    'Program Files\\Steam\\steamapps\\common',
-    'SteamLibrary\\steamapps\\common',
-    'Program Files (x86)\\Grinding Gear Games',
-    'Program Files\\Grinding Gear Games',
-    'Program Files\\Epic Games',
-  ]
+/** Carpetas donde suele estar instalado Steam en cada disco (para leer sus bibliotecas). */
+export const STEAM_DIRS = ['Program Files (x86)\\Steam', 'Program Files\\Steam', 'Steam', 'Games\\Steam', 'Juegos\\Steam']
+
+/** Carpetas habituales, en cada disco, que contienen la carpeta del juego. */
+const INSTALL_BASES = [
+  ...STEAM_DIRS.map((s) => `${s}\\steamapps\\common`),
+  'SteamLibrary\\steamapps\\common',
+  'Program Files (x86)\\Grinding Gear Games',
+  'Program Files\\Grinding Gear Games',
+  'Grinding Gear Games',
+  'Program Files\\Epic Games',
+  'Program Files (x86)\\Epic Games',
+  'Epic Games',
+  'Games',
+  'Juegos',
+  '',
+]
+
+/**
+ * Rutas posibles de Client.txt en Windows para un juego, en todos los discos que se pasen ("C:", "D:"…) y en las
+ * carpetas "steamapps\common" de las bibliotecas de Steam (que pueden estar en cualquier sitio).
+ */
+export function clientLogCandidates(id: GameId, drives = ['C:', 'D:', 'E:', 'F:'], steamCommon: string[] = []): string[] {
   const dirs = GAMES[id].installDirs
-  return roots.flatMap((r) => bases.flatMap((b) => dirs.map((d) => `${r}\\${b}\\${d}\\logs\\Client.txt`)))
+  const parents = [...steamCommon, ...drives.flatMap((r) => INSTALL_BASES.map((b) => (b ? `${r}\\${b}` : r)))]
+  return [...new Set(parents.flatMap((p) => dirs.map((d) => `${p}\\${d}\\logs\\Client.txt`)))]
+}
+
+/** Carpetas de las bibliotecas de Steam que lista steamapps\libraryfolders.vdf ("path" "D:\\SteamLibrary"). */
+export function steamLibraries(vdf: string): string[] {
+  return [...vdf.matchAll(/"path"\s+"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1].replace(/\\\\/g, '\\'))
 }
