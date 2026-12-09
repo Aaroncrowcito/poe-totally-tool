@@ -53,7 +53,7 @@ export class PobService {
 
   private async start() {
     let st = this.engine.status()
-    if (!st.root) st = await this.engine.ensure()
+    if (!st.root || this.engine.needsRepair()) st = await this.engine.ensure()
     if (!st.root) throw new Error(st.error ?? tr('El motor de Path of Building no está instalado.'))
     // Si se actualizó el motor, se reinicia el proceso con la versión nueva.
     if (this.proc && this.procRoot === st.root) return this.booting!
@@ -77,6 +77,10 @@ export class PobService {
       this.pending.clear()
     })
     this.booting = this.send<void>({ type: 'boot', root: st.root, bridge: bridgeSrc })
+    // Si el arranque falla, se cierra el proceso para que el siguiente intento empiece de cero.
+    this.booting.catch(() => {
+      if (this.proc === proc) this.stop()
+    })
     this.watchIdle()
     return this.booting
   }

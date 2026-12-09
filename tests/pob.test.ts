@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { decodeBuildCode, describeXml, encodeBuildCode, siteDownload } from '../src/main/pob/codes'
-import { parseManifest, wantedFile } from '../src/main/pob/engine'
+import { headlessDeps, parseManifest, wantedFile } from '../src/main/pob/engine'
 import { formatPob } from '../src/shared/pob'
 
 const XML = '<PathOfBuilding2><Build level="85" className="Ranger" ascendClassName="Deadeye" /></PathOfBuilding2>'
@@ -33,6 +33,13 @@ describe('enlaces de webs de builds', () => {
   })
   it('un código no es un enlace', () => {
     expect(siteDownload(encodeBuildCode(XML))).toBeNull()
+  })
+})
+
+describe('arranque sin ventana', () => {
+  it('detecta los archivos que carga HeadlessWrapper.lua (PoB2 0.24: _SimpleGraphic.def.lua)', () => {
+    const w = ['-- comentario', 'dofile("_SimpleGraphic.def.lua")', 'function x() end', 'dofile( "Launch.lua" )', 'dofile("../fuera.lua")'].join('\n')
+    expect(headlessDeps(w)).toEqual(['_SimpleGraphic.def.lua', 'Launch.lua'])
   })
 })
 

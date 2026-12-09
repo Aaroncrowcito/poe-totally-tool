@@ -55,6 +55,14 @@ export function parseManifest(xml: string): { version: string; sources: Record<s
   return { version, sources, files }
 }
 
+/**
+ * Archivos que HeadlessWrapper.lua carga con dofile y que no vienen en el manifest (p. ej. _SimpleGraphic.def.lua,
+ * desde PoB2 0.24). Se bajan del mismo tag.
+ */
+export function headlessDeps(wrapper: string): string[] {
+  return [...new Set([...wrapper.matchAll(/dofile\(\s*["']([\w./-]+\.lua)["']\s*\)/g)].map((m) => m[1]))].filter((f) => !f.includes('..'))
+}
+
 export class PobEngine {
   private state: EngineStatus = { version: null, root: null, busy: false, progress: null, error: null, latest: null }
   private job: Promise<EngineStatus> | null = null
@@ -94,12 +102,44 @@ export class PobEngine {
     writeFileSync(join(this.base, 'current.json'), JSON.stringify({ version, checked: Date.now() }))
   }
 
-  /** Instala si falta o actualiza si hay versión nueva (como mucho cada 12 h, salvo force). */
+  /** Archivos que le faltan al arranque sin ventana de una instalación (descargas de versiones anteriores de la app). */
+  private missingDeps(root: string): string[] {
+    try {
+      return headlessDeps(readFileSync(join(root, 'src', 'HeadlessWrapper.lua'), 'utf8')).filter((f) => !existsSync(join(root, 'src', f)))
+    } catch {
+      return []
+    }
+  }
+
+  /** La instalación actual está incompleta y hay que repararla antes de arrancar el motor. */
+  needsRepair(): boolean {
+    return !!this.state.root && this.missingDeps(this.state.root).length > 0
+  }
+
+  private async fetchDeps(root: string, tag: string) {
+    const raw = `https://raw.githubusercontent.com/${POB_REPO}/${tag}/`
+    for (const f of this.missingDeps(root)) {
+      const dest = join(root, 'src', f)
+      const buf = await this.get(raw + 'src/' + f.split('/').map(encodeURIComponent).join('/'))
+      mkdirSync(dirname(dest), { recursive: true })
+      writeFileSync(dest, buf)
+    }
+  }
+
+  /** Baja lo que le falta a la instalación actual. */
+  private async repair(): Promise<EngineStatus> {
+    this.set({ busy: true, error: null })
+    await this.fetchDeps(this.state.root!, this.state.version!)
+    return this.status()
+  }
+
+  /** Instala si falta o actualiza si hay versión nueva (como mucho cada 12 h, salvo force). Repara si está incompleta. */
   ensure(force = false): Promise<EngineStatus> {
     if (this.job) return this.job
     const cur = this.readCurrent()
-    if (!force && this.state.root && cur && Date.now() - cur.checked < CHECK_EVERY_MS) return Promise.resolve(this.status())
-    this.job = this.install()
+    const broken = this.needsRepair()
+    if (!force && !broken && this.state.root && cur && Date.now() - cur.checked < CHECK_EVERY_MS) return Promise.resolve(this.status())
+    this.job = (broken && !force ? this.repair() : this.install())
       .catch((e) => {
         this.set({ error: e instanceof Error ? e.message : String(e) })
         return this.status()
@@ -178,6 +218,8 @@ export class PobEngine {
     await Promise.all(Array.from({ length: 12 }, worker))
     // HeadlessWrapper.lua (arranque sin ventana) no está en el manifest: viene del mismo tag.
     writeFileSync(join(tmp, 'src', 'HeadlessWrapper.lua'), await this.get(raw + 'src/HeadlessWrapper.lua'))
+    // Y lo que él carga y tampoco está en el manifest (_SimpleGraphic.def.lua desde PoB2 0.24).
+    await this.fetchDeps(tmp, tag)
     const final = join(this.base, tag)
     rmSync(final, { recursive: true, force: true })
     renameSync(tmp, final)
