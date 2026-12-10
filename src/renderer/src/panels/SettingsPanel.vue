@@ -125,7 +125,7 @@ const pretty = (a: string) => a.replace('CommandOrControl', 'Ctrl')
     <template v-if="game.features.leveling">
     <h3>{{ $t('Caja de la guía') }}</h3>
     <label class="row small" style="gap: 6px">
-      <input type="checkbox" :checked="state.settings!.guideBox" @change="updateSettings({ guideBox: ($event.target as HTMLInputElement).checked })" />
+      <input type="checkbox" :checked="state.settings!.guideOverlay" @change="updateSettings({ guideOverlay: ($event.target as HTMLInputElement).checked })" />
       {{ $t('Mostrar la caja de la guía encima del juego (arrástrala por la cabecera para moverla)') }}
     </label>
     <label class="row small" style="gap: 8px; margin-top: 8px">

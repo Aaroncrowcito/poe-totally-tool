@@ -107,7 +107,7 @@ onUnmounted(() => {
     <!-- ===== Overlay encima del juego ===== -->
     <template v-if="mode === 'overlay'">
       <!-- Caja de la guía: visible encima del juego aunque el overlay esté cerrado. -->
-      <GuideBox v-if="!visible && state.settings?.guideBox && game.features.leveling && inCampaign" />
+      <GuideBox v-if="!visible && state.settings?.guideOverlay && game.features.leveling && inCampaign" />
       <!-- Cronómetro de speedrun: aparte de la caja, encima de los frascos. -->
       <OverlayTimer v-if="!visible && state.leveling?.speedrun?.on && game.features.leveling" />
       <!-- Aviso de la carpeta de progresión al pasar de nivel. -->

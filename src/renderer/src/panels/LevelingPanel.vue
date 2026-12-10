@@ -80,6 +80,13 @@ function restoreGuide() {
   <div>
     <div class="head">
       <h2>{{ $t('Leveo') }}</h2>
+      <button
+        :class="['btn', 'sm', 'overlay-toggle', { primary: !state.settings!.guideOverlay }]"
+        :title="$t('La caja de la guía encima del juego. Se activa y desactiva aquí, en el icono de la bandeja o en Ajustes.')"
+        @click="updateSettings({ guideOverlay: !state.settings!.guideOverlay })"
+      >
+        {{ state.settings!.guideOverlay ? $t('Quitar la guía del juego') : $t('Mostrar la guía en el juego') }}
+      </button>
       <div v-if="game.features.layouts" class="tabs">
         <button :class="{ on: tab === 'guide' }" @click="tab = 'guide'">{{ $t('Guía') }}</button>
         <button :class="{ on: tab === 'layouts' }" @click="tab = 'layouts'">{{ $t('Layouts de zonas') }}</button>

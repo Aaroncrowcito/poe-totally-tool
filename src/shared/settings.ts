@@ -40,7 +40,8 @@ export interface Settings {
   customGuide: RawGuide | null
   leveling: LevelingState
   /** Caja compacta de la guía encima del juego. */
-  guideBox: boolean
+  /** Guía de leveo encima del juego. Desactivada por defecto: se activa desde Leveo, la bandeja o Ajustes. */
+  guideOverlay: boolean
   /** Punto de anclaje de la caja: centro de su borde inferior (% de la pantalla). La caja crece hacia arriba. */
   guideBoxAnchor: { x: number; y: number }
   guideBoxScale: number
@@ -96,7 +97,7 @@ export const DEFAULT_SETTINGS: Settings = {
   regexPresets: [],
   customGuide: null,
   leveling: initialState(),
-  guideBox: true,
+  guideOverlay: false,
   guideBoxAnchor: { ...DEFAULT_GUIDE_ANCHOR },
   guideBoxScale: 1,
   speedrunTimerAnchor: { ...DEFAULT_TIMER_ANCHOR },
@@ -121,6 +122,8 @@ export function mergeSettings(saved: Partial<Settings> & Record<string, any> | u
   delete (s as any).guide
   delete (s as any).levelingMiniBar
   delete (s as any).guideBoxPos // antes era la esquina superior izquierda
+  // Hasta la 0.1.3 la guía salía encima del juego por defecto (guideBox): ahora empieza desactivada.
+  delete (s as any).guideBox
   // Notas y Buscar se quitaron en la 0.3.
   delete (s as any).notes
   delete (s.hotkeys as any).notes

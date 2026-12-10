@@ -48,8 +48,8 @@ function clearPb() {
     <div class="row wrap ctl">
       <span class="muted small">{{ $t('En el juego:') }}</span>
       <div class="seg">
-        <button :class="{ on: !state.settings!.guideBox }" @click="updateSettings({ guideBox: false })">{{ $t('Solo cronómetro') }}</button>
-        <button :class="{ on: state.settings!.guideBox }" @click="updateSettings({ guideBox: true })">{{ $t('Cronómetro y guía') }}</button>
+        <button :class="{ on: !state.settings!.guideOverlay }" @click="updateSettings({ guideOverlay: false })">{{ $t('Solo cronómetro') }}</button>
+        <button :class="{ on: state.settings!.guideOverlay }" @click="updateSettings({ guideOverlay: true })">{{ $t('Cronómetro y guía') }}</button>
       </div>
       <span class="muted small">{{ $t('Tamaño') }}</span>
       <input type="range" min="0.6" max="2" step="0.05" class="size" :value="state.settings!.speedrunTimerScale" @change="updateSettings({ speedrunTimerScale: Number(($event.target as HTMLInputElement).value) })" />

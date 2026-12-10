@@ -1566,5 +1566,10 @@
   "Bienvenido a PoE Totally Tool": "Welcome to PoE Totally Tool",
   "Versión de la app": "App version",
   "Versión {version}": "Version {version}",
-  "portable": "portable"
+  "portable": "portable",
+  "La caja de la guía encima del juego. Se activa y desactiva aquí, en el icono de la bandeja o en Ajustes.": "The guide box over the game. Turn it on and off here, from the tray icon or in Settings.",
+  "Quitar la guía del juego": "Hide guide in game",
+  "Mostrar la guía en el juego": "Show guide in game",
+  "Guía de leveo en el juego": "Leveling guide in game",
+  "La caja de la guía encima del juego viene desactivada: actívala con «Mostrar la guía en el juego».": "The guide box over the game starts turned off: turn it on with \"Show guide in game\"."
 }

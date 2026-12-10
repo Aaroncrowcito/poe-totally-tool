@@ -387,7 +387,7 @@ function registerIpc() {
     broadcast('settings:changed', s)
     if (patch.hotkeys || patch.regexPresets) syncShortcuts()
     if (pathChanged) startLogWatcher()
-    if (patch.locale && patch.locale !== before.locale) setTrayMenu()
+    if ((patch.locale && patch.locale !== before.locale) || patch.guideOverlay !== undefined) setTrayMenu()
     if (titleChanged) {
       // El overlay se engancha por título al arrancar: hay que reiniciar.
       quitting = true
@@ -613,6 +613,12 @@ function setTrayMenu() {
     Menu.buildFromTemplate([
       { label: tr('Abrir ventana'), click: () => createDesktopWindow() },
       { label: tr('Guía de leveo'), click: () => showPanel('leveling') },
+      {
+        label: tr('Guía de leveo en el juego'),
+        type: 'checkbox',
+        checked: loadSettings().guideOverlay,
+        click: (item) => broadcast('settings:changed', saveSettings({ guideOverlay: item.checked })),
+      },
       { label: tr('Ajustes'), click: () => showPanel('settings') },
       { type: 'separator' },
       { label: tr('Salir'), click: () => app.quit() },
