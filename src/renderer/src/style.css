@@ -61,6 +61,10 @@ body { background: transparent; overflow: hidden; }
 .root.overlay .backdrop { background: rgba(0, 0, 0, 0.18); }
 /* El inventario del juego ocupa a la derecha 986/1600 de la altura de la pantalla. */
 .backdrop.beside-inventory { padding-right: calc(100vh * 986 / 1600 + 8px); }
+/* Ventana completa en el centro, del tamaño de la ventana principal. */
+.backdrop.centered { justify-content: center; align-items: center; padding: 24px; }
+.backdrop.centered .shell { width: min(1180px, 100%); height: min(800px, 100%); }
+.backdrop.centered .content { padding: 22px 28px 28px; }
 
 .shell {
   display: flex; flex-direction: row;

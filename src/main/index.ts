@@ -34,7 +34,7 @@ let desktopWin: BrowserWindow | null = null
 let tray: Tray | null = null
 let overlayActive = false
 let gameFocused = false
-let lastPanel: PanelId = 'leveling'
+let lastPanel: PanelId = 'home'
 let attachedTitle = ''
 let gameAttached = false
 let quitting = false
@@ -234,6 +234,7 @@ function syncShortcuts() {
   }
 
   bind(s.hotkeys.toggleOverlay, () => (overlayActive ? hideOverlay() : showPanel(lastPanel)))
+  bind(s.hotkeys.home, () => (overlayActive && lastPanel === 'home' ? hideOverlay() : showPanel('home')))
   bind(s.hotkeys.leveling, () => showPanel('leveling'))
   bind(s.hotkeys.layouts, () => (overlayActive && lastPanel === 'layouts' ? hideOverlay() : showPanel('layouts')))
   bind(s.hotkeys.guidePrev, () => setPage(prevVisible(guidePages(), loadSettings().leveling.page - 1)))

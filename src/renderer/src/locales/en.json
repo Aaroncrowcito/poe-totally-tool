@@ -118,7 +118,6 @@
   "Encima del juego": "On top of the game",
   "Pon el juego en ventana sin bordes (en las opciones gráficas del juego). Con {v} se muestra u oculta el overlay encima del juego.": "Set the game to windowed fullscreen (in the game's graphics options). {v} shows or hides the overlay on top of the game.",
   "Para saber cuánto vale un objeto, pon el ratón encima en el juego y pulsa {v}: busca en trade y en poe.ninja.": "To find out what an item is worth, hover it in game and press {v}: it searches trade and poe.ninja.",
-  "Una guía de campaña que avanza sola al cambiar de zona (lee el Client.txt del juego). Ábrela encima del juego con {v} y mira el esquema de la zona con {v2}.": "A campaign guide that advances by itself when you change zone (it reads the game's Client.txt). Open it on top of the game with {v} and see the zone layout with {v2}.",
   "Path of Building dentro de la app: pega un código de PoB o un enlace (Maxroll, pobb.in, poe.ninja…) y edita árbol, gemas y equipo con los cálculos reales.": "Path of Building inside the app: paste a PoB code or a link (Maxroll, pobb.in, poe.ninja…) and edit tree, gems and gear with the real calculations.",
   "La primera vez te pedirá descargar el motor de Path of Building (unos 48 MB).": "The first time it will ask you to download the Path of Building engine (about 48 MB).",
   "Prueba orbes, augurios, esencias y profanación sobre una base con los mods y tiers reales, y mira la probabilidad y el coste de conseguir lo que buscas.": "Try orbs, omens, essences and desecration on a base with the real mods and tiers, and see the chance and cost of getting what you want.",
@@ -1571,5 +1570,16 @@
   "Quitar la guía del juego": "Hide guide in game",
   "Mostrar la guía en el juego": "Show guide in game",
   "Guía de leveo en el juego": "Leveling guide in game",
-  "La caja de la guía encima del juego viene desactivada: actívala con «Mostrar la guía en el juego».": "The guide box over the game starts turned off: turn it on with \"Show guide in game\"."
+  "La caja de la guía encima del juego viene desactivada: actívala con «Mostrar la guía en el juego».": "The guide box over the game starts turned off: turn it on with \"Show guide in game\".",
+  "Una guía de campaña que avanza sola al cambiar de zona (lee el Client.txt del juego). Encima del juego, {v} abre Inicio con todas las herramientas y {v2} el esquema de la zona.": "A campaign guide that advances by itself when you change zone (it reads the game's Client.txt). On top of the game, {v} opens Home with every tool and {v2} the zone layout.",
+  "Inicio (todas las herramientas)": "Home (every tool)",
+  "Ya tienes la última versión": "You have the latest version",
+  "Hay una versión nueva: se está descargando": "There's a new version: downloading it",
+  "Versión {version} disponible": "Version {version} available",
+  "No se pudo comprobar (¿sin conexión?)": "Couldn't check (offline?)",
+  "Buscar actualizaciones": "Check for updates",
+  "Ventana completa en el centro": "Full window in the center",
+  "Mandar a la derecha": "Send to the right",
+  "Centro": "Center",
+  "Derecha": "Right"
 }

@@ -49,7 +49,7 @@ const ALL = computed<Step[]>(() => [
     needs: 'leveling',
     title: tr('Leveo'),
     body: [
-      tr('Una guía de campaña que avanza sola al cambiar de zona (lee el Client.txt del juego). Ábrela encima del juego con {v} y mira el esquema de la zona con {v2}.', { v: key('leveling'), v2: key('layouts') }),
+      tr('Una guía de campaña que avanza sola al cambiar de zona (lee el Client.txt del juego). Encima del juego, {v} abre Inicio con todas las herramientas y {v2} el esquema de la zona.', { v: key('home'), v2: key('layouts') }),
       tr('La caja de la guía encima del juego viene desactivada: actívala con «Mostrar la guía en el juego».'),
     ],
   },

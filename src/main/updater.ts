@@ -51,9 +51,15 @@ async function checkGithub() {
   }
 }
 
-function check() {
+async function check() {
   if (portable) return checkGithub()
-  autoUpdater.checkForUpdates().catch(() => checkGithub())
+  try {
+    // Con la versión nueva ya bajada (o bajándose) no hace falta volver a mirar.
+    if (status.state === 'ready' || status.state === 'downloading') return
+    await autoUpdater.checkForUpdates()
+  } catch {
+    await checkGithub()
+  }
 }
 
 export function startUpdater(notify: (s: UpdateStatus) => void, openApp: () => void) {
@@ -87,6 +93,8 @@ export function applyUpdate(beforeQuit: () => void) {
   } else if (status.url) shell.openExternal(status.url)
 }
 
-export function checkNow() {
-  if (app.isPackaged) check()
+/** Botón "Buscar actualizaciones": devuelve el estado al terminar de mirar. */
+export async function checkNow(): Promise<UpdateStatus> {
+  if (app.isPackaged) await check()
+  return status
 }

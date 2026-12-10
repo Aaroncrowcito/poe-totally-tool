@@ -26,6 +26,8 @@ export interface Settings {
   clientLogPath: string
   hotkeys: {
     toggleOverlay: string
+    /** Inicio: el menú con todas las herramientas. */
+    home: string
     priceCheck: string
     leveling: string
     layouts: string
@@ -40,6 +42,8 @@ export interface Settings {
   customGuide: RawGuide | null
   leveling: LevelingState
   /** Caja compacta de la guía encima del juego. */
+  /** Overlay encima del juego: panel a la derecha o ventana completa en el centro. */
+  overlayLayout: 'side' | 'center'
   /** Guía de leveo encima del juego. Desactivada por defecto: se activa desde Leveo, la bandeja o Ajustes. */
   guideOverlay: boolean
   /** Punto de anclaje de la caja: centro de su borde inferior (% de la pantalla). La caja crece hacia arriba. */
@@ -85,8 +89,9 @@ export const DEFAULT_SETTINGS: Settings = {
   clientLogPath: '',
   hotkeys: {
     toggleOverlay: 'Shift+Space',
+    home: 'F2',
     priceCheck: 'CommandOrControl+D',
-    leveling: 'F2',
+    leveling: '',
     layouts: 'F3',
     guidePrev: 'CommandOrControl+F1',
     guideNext: 'CommandOrControl+F2',
@@ -98,6 +103,7 @@ export const DEFAULT_SETTINGS: Settings = {
   customGuide: null,
   leveling: initialState(),
   guideOverlay: false,
+  overlayLayout: 'side',
   guideBoxAnchor: { ...DEFAULT_GUIDE_ANCHOR },
   guideBoxScale: 1,
   speedrunTimerAnchor: { ...DEFAULT_TIMER_ANCHOR },
@@ -116,6 +122,12 @@ export function mergeSettings(saved: Partial<Settings> & Record<string, any> | u
     ...saved,
     hotkeys: { ...DEFAULT_SETTINGS.hotkeys, ...(saved?.hotkeys ?? {}) },
   }
+  // Hasta la 0.1.4, F2 abría Leveo: ahora abre Inicio (Leveo se queda sin atajo, se puede poner en Ajustes).
+  if (saved?.hotkeys && !('home' in saved.hotkeys)) {
+    if (s.hotkeys.leveling === 'F2') s.hotkeys.leveling = ''
+    const taken = Object.entries(s.hotkeys).some(([k, v]) => k !== 'home' && v === 'F2')
+    s.hotkeys.home = taken ? '' : 'F2'
+  }
   // Migración desde la primera versión (guía por nombres de zona).
   if (!s.leveling || typeof (s.leveling as any).page !== 'number') s.leveling = initialState()
   s.leveling = withSpeedrun(s.leveling)
@@ -132,6 +144,7 @@ export function mergeSettings(saved: Partial<Settings> & Record<string, any> | u
   // 'alegreya' y 'fontin' eran las opciones anteriores: pasan a la fuente oficial.
   if (!(s.font in FONTS)) s.font = 'fontin-sc'
   if (s.locale !== 'en' && s.locale !== 'es') s.locale = 'en'
+  if (s.overlayLayout !== 'center') s.overlayLayout = 'side'
   // Alt+F1/Alt+F2 (los de antes de la 0.8.2) los usa el overlay de NVIDIA: pasan a Ctrl+F1/Ctrl+F2.
   if (s.hotkeys.guidePrev === 'Alt+F1') s.hotkeys.guidePrev = 'CommandOrControl+F1'
   if (s.hotkeys.guideNext === 'Alt+F2') s.hotkeys.guideNext = 'CommandOrControl+F2'

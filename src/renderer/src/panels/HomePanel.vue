@@ -51,7 +51,7 @@ const tools = computed(() => menuModules.value.filter((m) => !m.hideOnHome))
           <span class="desc">{{ m.desc }}</span>
         </span>
         <span class="foot">
-          <span v-if="m.hotkey" class="kbd">{{ prettyKey(state.settings?.hotkeys[m.hotkey]) }}</span>
+          <span v-if="m.hotkey && state.settings?.hotkeys[m.hotkey]" class="kbd">{{ prettyKey(state.settings?.hotkeys[m.hotkey]) }}</span>
           <span class="grow"></span>
           <ArrowRight class="go" />
         </span>

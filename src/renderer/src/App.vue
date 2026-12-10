@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch, watchEffect } from 'vue'
-import { ChevronDown, X } from 'lucide-vue-next'
+import { ChevronDown, Maximize2, PanelRight, X } from 'lucide-vue-next'
 import { api, game, initStore, mode, state, updateSettings } from './store'
 import { FONTS } from '../../shared/settings'
 import { themeFor } from '../../shared/themes'
-import { activePanel, modules, prettyKey, tutorialOpen, type ModuleDef } from './modules'
+import { activePanel, availableModules as available, overlayCentered, prettyKey, tutorialOpen, type ModuleDef } from './modules'
 import Tutorial from './components/Tutorial.vue'
 import LangSwitch from './components/LangSwitch.vue'
 import { locale, syncLocale } from './i18n'
 import GuideBox from './components/GuideBox.vue'
 import OverlayTimer from './components/OverlayTimer.vue'
 import UpdateChip from './components/UpdateChip.vue'
+import UpdateCheck from './components/UpdateCheck.vue'
 import GamePicker from './components/GamePicker.vue'
 import PlanPromptBox from './components/PlanPromptBox.vue'
 import { inCampaign } from './guideView'
@@ -45,7 +46,6 @@ watch(activePanel, () => nextTick(() => contentEl.value?.scrollTo({ top: 0 })))
 
 if (mode === 'overlay') activePanel.value = 'leveling'
 
-const available = computed(() => modules.value.filter((m) => mode === 'window' || !m.windowOnly))
 const menu = computed(() => available.value.filter((m) => !m.hidden))
 const isOn = (m: ModuleDef) => m.id === current.value.id || m.id === current.value.parent
 const current = computed(() => available.value.find((m) => m.id === activePanel.value) ?? available.value[0])
@@ -54,6 +54,11 @@ const needsGame = computed(() => mode === 'window' && (!state.settings?.game || 
 function select(id: typeof activePanel.value) {
   activePanel.value = id
   payload.value = undefined
+}
+
+/** Encima del juego: pasar de panel a la derecha a ventana completa en el centro, y al revés. */
+function toggleLayout() {
+  updateSettings({ overlayLayout: overlayCentered.value ? 'side' : 'center' })
 }
 
 function close() {
@@ -114,7 +119,12 @@ onUnmounted(() => {
       <PlanPromptBox v-if="state.settings?.game === 'poe2'" />
 
       <!-- El price check se abre con el inventario a la vista: el panel se pone a su izquierda. -->
-      <div v-if="visible" :class="['backdrop', { 'beside-inventory': activePanel === 'price' }]" @mousedown.self="close">
+      <!-- El price check va siempre al lado del inventario, también con la ventana en el centro. -->
+      <div
+        v-if="visible"
+        :class="['backdrop', activePanel === 'price' ? 'beside-inventory' : { centered: overlayCentered }]"
+        @mousedown.self="close"
+      >
         <section class="shell" @mousedown.stop>
           <div v-if="theme" class="bg-art" :style="artStyle"></div>
           <nav class="rail">
@@ -122,16 +132,24 @@ onUnmounted(() => {
               v-for="m in menu"
               :key="m.id"
               :class="['rail-btn', { on: isOn(m) }]"
-              :title="m.hotkey ? `${m.label} (${prettyKey(state.settings?.hotkeys[m.hotkey])})` : m.label"
+              :title="m.hotkey && state.settings?.hotkeys[m.hotkey] ? `${m.label} (${prettyKey(state.settings?.hotkeys[m.hotkey])})` : m.label"
               @click="select(m.id)"
             >
               <component :is="m.icon" />
               <span>{{ m.label }}</span>
             </button>
             <span class="sep"></span>
+            <button
+              class="rail-btn"
+              :title="overlayCentered ? $t('Mandar a la derecha') : $t('Ventana completa en el centro')"
+              @click="toggleLayout"
+            >
+              <component :is="overlayCentered ? PanelRight : Maximize2" />
+              <span>{{ overlayCentered ? $t('Derecha') : $t('Centro') }}</span>
+            </button>
             <button class="rail-btn" :title="$t('Cerrar (Esc)')" @click="close"><X /><span>{{ $t('Cerrar') }}</span></button>
           </nav>
-          <main class="content">
+          <main ref="contentEl" class="content">
             <component :is="current.component" :payload="payload" :open-count="openCount" />
           </main>
         </section>
@@ -151,6 +169,7 @@ onUnmounted(() => {
           <button class="chip game" :title="$t('Cambiar de juego')" @click="pickingGame = !pickingGame">
             {{ game.short }} <ChevronDown />
           </button>
+          <UpdateCheck v-if="state.update?.state === 'none'" compact />
           <UpdateChip />
         </template>
       </header>
@@ -164,7 +183,7 @@ onUnmounted(() => {
             <button
               :data-panel="m.id"
               :class="['rail-btn', { on: isOn(m) }]"
-              :title="m.hotkey ? `${m.label} (${prettyKey(state.settings?.hotkeys[m.hotkey])})` : m.label"
+              :title="m.hotkey && state.settings?.hotkeys[m.hotkey] ? `${m.label} (${prettyKey(state.settings?.hotkeys[m.hotkey])})` : m.label"
               @click="select(m.id)"
             >
               <component :is="m.icon" />

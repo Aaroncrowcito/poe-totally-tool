@@ -6,6 +6,7 @@ import { DEFAULT_GUIDE_ANCHOR, FONTS, type FontId, type Settings } from '../../.
 import { NO_THEME, themeFor, themesFor } from '../../../shared/themes'
 import { computed } from 'vue'
 import { tr } from '../../../shared/i18n'
+import UpdateCheck from '../components/UpdateCheck.vue'
 
 const themes = computed(() => themesFor(game.value.id))
 const currentTheme = computed(() => themeFor(game.value.id, state.settings?.themes?.[game.value.id])?.id ?? NO_THEME)
@@ -26,6 +27,7 @@ onMounted(async () => {
 
 const hotkeyLabels: Record<keyof Settings['hotkeys'], string> = {
   toggleOverlay: tr('Mostrar / ocultar overlay'),
+  home: tr('Inicio (todas las herramientas)'),
   priceCheck: tr('Price check (objeto bajo el cursor)'),
   leveling: tr('Guía de leveo (panel completo)'),
   layouts: tr('Layouts de la zona actual'),
@@ -143,7 +145,10 @@ const pretty = (a: string) => a.replace('CommandOrControl', 'Ctrl')
     </label>
 
     <h3>{{ $t('Acerca de') }}</h3>
-    <p v-if="state.update?.current" class="small">{{ $t('Versión {version}', { version: state.update.current }) }}{{ state.update.portable ? ' · ' + $t('portable') : '' }}</p>
+    <div v-if="state.update?.current" class="row about">
+      <span class="small">{{ $t('Versión {version}', { version: state.update.current }) }}{{ state.update.portable ? ' · ' + $t('portable') : '' }}</span>
+      <UpdateCheck />
+    </div>
     <p class="muted small">
       {{ $t('PoE Totally Tool es un proyecto libre y open source. No está afiliado ni respaldado por Grinding Gear Games. No lee la memoria del juego ni automatiza acciones: solo usa el texto que el juego copia al portapapeles, el archivo Client.txt y la API pública de trade.') }}
     </p>
@@ -151,6 +156,7 @@ const pretty = (a: string) => a.replace('CommandOrControl', 'Ctrl')
 </template>
 
 <style scoped>
+.about { display: flex; align-items: center; gap: 12px; margin: 6px 0 10px; }
 .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
 .theme {
   position: relative; aspect-ratio: 16 / 9; border-radius: 10px; border: 2px solid var(--line-2); cursor: pointer;

@@ -109,7 +109,7 @@ const api = {
   onSettingsChanged: (cb: (s: Settings) => void) => on('settings:changed', cb),
   onGameStatus: (cb: (s: { attached: boolean }) => void) => on('game:status', cb),
   updateStatus: (): Promise<UpdateStatus> => ipcRenderer.invoke('update:status'),
-  checkUpdate: () => ipcRenderer.invoke('update:check'),
+  checkUpdate: (): Promise<UpdateStatus> => ipcRenderer.invoke('update:check'),
   applyUpdate: () => ipcRenderer.invoke('update:apply'),
   onUpdateStatus: (cb: (s: UpdateStatus) => void) => on('update:status', cb),
   onLogStatus: (cb: (s: { path: string | null }) => void) => on('log:status', cb),

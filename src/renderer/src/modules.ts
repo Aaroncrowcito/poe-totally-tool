@@ -15,7 +15,7 @@ import settingsArt from './assets/icons/settings.png' // Rueda de opciones
 import pobArt from './assets/icons/pob.png' // Pantalla de personaje (FourIconCharacterScreen)
 import type { PanelId, Settings } from '../../shared/settings'
 import type { GameInfo } from '../../shared/games'
-import { game } from './store'
+import { game, mode, state } from './store'
 import HomePanel from './panels/HomePanel.vue'
 import PricePanel from './panels/PricePanel.vue'
 import LevelingPanel from './panels/LevelingPanel.vue'
@@ -34,8 +34,10 @@ export interface ModuleDef {
   icon: Component
   component: Component
   hotkey?: keyof Settings['hotkeys']
-  /** Solo en la ventana principal (no en el overlay). */
+  /** No cabe en el panel estrecho de la derecha: encima del juego solo sale con la ventana completa en el centro. */
   windowOnly?: boolean
+  /** Solo en la ventana principal, nunca encima del juego. */
+  desktopOnly?: boolean
   /** Solo si el juego activo lo soporta. */
   feature?: keyof GameInfo['features']
   /** No aparece como tarjeta en Inicio. */
@@ -55,7 +57,7 @@ const Regex = art(regexArt), SettingsIcon = art(settingsArt), Pob = art(pobArt),
 const Market = art(marketArt), Help = art(helpArt)
 
 const all: ModuleDef[] = [
-  { id: 'home', label: tr('Inicio'), desc: '', icon: House, component: HomePanel, windowOnly: true, hideOnHome: true },
+  { id: 'home', label: tr('Inicio'), desc: '', icon: House, component: HomePanel, hotkey: 'home', hideOnHome: true },
   { id: 'price', label: tr('Precios'), desc: tr('Precio de un objeto con la API oficial de trade. Moneda con el mercado de intercambio.'), icon: Coins, component: PricePanel, hotkey: 'priceCheck', hidden: true },
   { id: 'leveling', label: tr('Leveo'), desc: tr('Guía de campaña encima del juego que avanza sola al cambiar de zona, con los layouts de cada zona.'), icon: Route, component: LevelingPanel, hotkey: 'leveling', feature: 'leveling' },
   { id: 'layouts', label: 'Layouts', desc: tr('Esquemas de cada zona para orientarte con el minimapa.'), icon: Map, component: LevelingPanel, hotkey: 'layouts', feature: 'layouts', hidden: true, parent: 'leveling' },
@@ -64,7 +66,7 @@ const all: ModuleDef[] = [
   { id: 'market', label: tr('Economía'), desc: tr('Precios de poe.ninja de todo el mercado: moneda, augurios, esencias, runas, únicos… con su evolución de 7 días.'), icon: Market, component: MarketPanel, feature: 'pob', windowOnly: true },
   { id: 'economy', label: 'Balance', desc: tr('Valor de lo que tienes en pestañas públicas, con poe.ninja y objetos parecidos en trade, e historial de ganancias.'), icon: Economy, component: EconomyPanel, feature: 'pob', windowOnly: true },
   { id: 'regex', label: 'Regex', desc: tr('Generador de regex para el alijo y presets con atajo propio.'), icon: Regex, component: RegexPanel, hotkey: 'regex' },
-  { id: 'help', label: tr('Ayuda'), desc: tr('Preguntas frecuentes y el tutorial.'), icon: Help, component: HelpPanel, windowOnly: true, hideOnHome: true },
+  { id: 'help', label: tr('Ayuda'), desc: tr('Preguntas frecuentes y el tutorial.'), icon: Help, component: HelpPanel, windowOnly: true, desktopOnly: true, hideOnHome: true },
   { id: 'settings', label: tr('Ajustes'), desc: tr('Atajos, liga, Client.txt y apariencia.'), icon: SettingsIcon, component: SettingsPanel, hideOnHome: true },
 ]
 all.forEach((m) => {
@@ -75,8 +77,16 @@ all.forEach((m) => {
 /** Módulos disponibles para el juego activo. */
 export const modules = computed(() => all.filter((m) => !m.feature || game.value.features[m.feature]))
 
+/** Encima del juego: ventana completa en el centro (como la principal) o panel estrecho a la derecha. */
+export const overlayCentered = computed(() => mode === 'overlay' && state.settings?.overlayLayout === 'center')
+
+/** Módulos que se pueden abrir en esta ventana. */
+export const availableModules = computed(() =>
+  modules.value.filter((m) => mode === 'window' || (!m.desktopOnly && (!m.windowOnly || overlayCentered.value))),
+)
+
 /** Módulos que salen en el menú lateral y en Inicio. */
-export const menuModules = computed(() => modules.value.filter((m) => !m.hidden))
+export const menuModules = computed(() => availableModules.value.filter((m) => !m.hidden))
 
 /** Tutorial abierto (se abre solo la primera vez y desde Ayuda). */
 export const tutorialOpen = ref(false)
