@@ -192,6 +192,9 @@ export function draftStatFilters(
     }
     return row
   })
+  // Únicos: se busca por su nombre y los mods salen sin marcar (todos los del mismo único los tienen,
+  // con otros valores): marcados por defecto dejaban fuera casi todos los anuncios. Se pueden marcar a mano.
+  if (item.rarity === 'Unique') for (const r of [...pseudoRows, ...modRows]) r.enabled = false
   return [...pseudoRows, ...modRows]
 }
 

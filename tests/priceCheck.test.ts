@@ -80,6 +80,10 @@ describe('price check por valor', () => {
   })
 
   it('pseudos con mínimo del tier y caos sin mínimo', () => {
+    // Un único con los mismos mods: se busca por nombre, sin mods marcados.
+    const unique = draftStatFilters(parseItem(RES_RING.replace('Rarity: Rare', 'Rarity: Unique')), null)
+    expect(unique.length).toBeGreaterThan(0)
+    expect(unique.some((x) => x.enabled)).toBe(false)
     const f = draftStatFilters(parseItem(RES_RING), null)
     const res = f.find((x) => x.stat?.id === 'pseudo.pseudo_total_resistance')!
     expect(res.min).toBe(134) // 90 % de 149

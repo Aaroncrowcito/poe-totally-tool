@@ -4,7 +4,7 @@
 // Solo lee la pantalla: no toca el juego ni su memoria.
 import { app, desktopCapturer, screen, type Rectangle } from 'electron'
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { OcrLine } from '../shared/rewardPrices'
 
@@ -28,13 +28,15 @@ if ($engine -eq $null) { '{"error":"no-engine"}'; exit 1 }
 while ($true) {
   $path = [Console]::In.ReadLine()
   if ($path -eq $null) { break }
+  $stream = $null; $bmp = $null
   try {
     $file = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync($path)) ([Windows.Storage.StorageFile])
     $stream = Await ($file.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
     $dec = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
     $bmp = Await ($dec.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
+    # El archivo se cierra antes de leer el texto: la app ya puede borrarlo o escribir el siguiente.
+    $stream.Dispose(); $stream = $null
     $res = Await ($engine.RecognizeAsync($bmp)) ([Windows.Media.Ocr.OcrResult])
-    $stream.Dispose()
     $out = foreach ($l in $res.Lines) {
       $w = @($l.Words)
       $x1 = 1e9; $y1 = 1e9; $x2 = 0; $y2 = 0
@@ -44,6 +46,9 @@ while ($true) {
     ConvertTo-Json -Compress -Depth 3 @{ lines = @($out) }
   } catch {
     ConvertTo-Json -Compress @{ error = $_.Exception.Message }
+  } finally {
+    if ($stream -ne $null) { $stream.Dispose() }
+    if ($bmp -ne $null) { $bmp.Dispose() }
   }
 }
 `
@@ -126,6 +131,19 @@ class OcrServer {
 
 const server = new OcrServer()
 export const stopOcr = () => server.stop()
+let shot = 0
+let cleaned = false
+
+/** Capturas que se quedaron sin borrar en sesiones anteriores. */
+function cleanOldShots(dir: string) {
+  if (cleaned) return
+  cleaned = true
+  try {
+    rmSync(dir, { recursive: true, force: true })
+  } catch {
+    /* sin importancia */
+  }
+}
 
 export interface ScreenRead {
   lines: OcrLine[]
@@ -155,8 +173,21 @@ export async function readGameScreen(game: Rectangle, part = 0.62): Promise<Scre
     height: Math.round(area.height * scale),
   }
   const img = src.thumbnail.crop(crop)
-  const file = join(app.getPath('temp'), `poe-totally-tool-ocr.png`)
+  // Un archivo nuevo en cada lectura: si el anterior aún está abierto (por el OCR o por el antivirus,
+  // que mira los archivos nuevos), escribir encima fallaba con "UNKNOWN: unknown error, open".
+  const dir = join(app.getPath('temp'), 'poe-totally-tool-ocr')
+  cleanOldShots(dir)
+  mkdirSync(dir, { recursive: true })
+  const file = join(dir, `shot-${process.pid}-${++shot}.png`)
   writeFileSync(file, img.toPNG())
-  const lines = await server.read(file)
-  return { lines, area, scale, width: crop.width }
+  try {
+    const lines = await server.read(file)
+    return { lines, area, scale, width: crop.width }
+  } finally {
+    try {
+      rmSync(file, { force: true })
+    } catch {
+      // Si sigue abierto, se borra al limpiar la carpeta en el próximo arranque.
+    }
+  }
 }

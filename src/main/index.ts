@@ -270,6 +270,7 @@ function syncShortcuts() {
 let rewardTimer: NodeJS.Timeout | null = null
 let rewardBusy = false
 let rewardMisses = 0
+let rewardErrors = 0
 let rewardIdx: { prices: Record<string, number>; idx: PriceIndex } | null = null
 const REWARD_EVERY_MS = 1200
 
@@ -390,9 +391,14 @@ async function scanRewards() {
       // Con el atajo: si no hay lista, se para (y se avisa si no llegó a verse nunca).
       stopRewardScan('none')
     } else sendRewards({ labels: [], status: auto ? undefined : 'searching' })
+    rewardErrors = 0
   } catch (e) {
+    // Un fallo suelto (captura u OCR) no corta la lectura: se reintenta en la siguiente.
     console.warn('Precios en pantalla:', e)
-    stopRewardScan('error', e instanceof Error ? e.message : String(e))
+    if (++rewardErrors >= 3) {
+      rewardErrors = 0
+      stopRewardScan('error', e instanceof Error ? e.message : String(e))
+    }
   } finally {
     rewardBusy = false
   }
