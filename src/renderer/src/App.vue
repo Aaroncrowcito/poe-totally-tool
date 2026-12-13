@@ -14,6 +14,7 @@ import UpdateChip from './components/UpdateChip.vue'
 import UpdateCheck from './components/UpdateCheck.vue'
 import GamePicker from './components/GamePicker.vue'
 import PlanPromptBox from './components/PlanPromptBox.vue'
+import RewardPrices from './components/RewardPrices.vue'
 import { inCampaign } from './guideView'
 
 // Fuente elegida en Ajustes para toda la interfaz.
@@ -119,6 +120,8 @@ onUnmounted(() => {
       <GuideBox v-if="!visible && state.settings?.guideOverlay && game.features.leveling && inCampaign" />
       <!-- Cronómetro de speedrun: aparte de la caja, encima de los frascos. -->
       <OverlayTimer v-if="!visible && state.leveling?.speedrun?.on && game.features.leveling" />
+      <!-- Precios al lado de la lista de recompensas de Expedición (OCR de la pantalla). -->
+      <RewardPrices v-if="state.settings?.game === 'poe2'" />
       <!-- Aviso de la carpeta de progresión al pasar de nivel. -->
       <PlanPromptBox v-if="state.settings?.game === 'poe2'" />
 

@@ -1584,5 +1584,13 @@
   "Derecha": "Right",
   "Atajo ocupado por otra app: {keys}": "Hotkey taken by another app: {keys}",
   "Otra aplicación (por ejemplo Copilot) ya usa esa tecla. Cámbiala en Ajustes → Atajos.": "Another app (for example Copilot) already uses that key. Change it in Settings → Hotkeys.",
-  "Ocupado por otra app: elige otra tecla": "Taken by another app: pick another key"
+  "Ocupado por otra app: elige otra tecla": "Taken by another app: pick another key",
+  "Precios de la lista de recompensas (Expedición)": "Reward list prices (Expedition)",
+  "Precios de recompensas en pantalla": "On-screen reward prices",
+  "En la lista de recompensas de Expedición (Runeshape Combinations), pulsa {key} y saldrá el precio de poe.ninja al lado de cada fila. La app lee la pantalla con el OCR de Windows: no toca el juego.": "On the Expedition reward list (Runeshape Combinations), press {key} to show the poe.ninja price next to each row. The app reads the screen with Windows OCR: it doesn't touch the game.",
+  "Automático: mostrar los precios siempre que salga la lista (lee la pantalla cada segundo y gasta algo más de CPU)": "Automatic: show prices whenever the list is on screen (reads the screen every second and uses a bit more CPU)",
+  "Leyendo la lista de recompensas…": "Reading the reward list…",
+  "No se ve ninguna lista de recompensas en pantalla": "No reward list on screen",
+  "No se pudo leer la pantalla: {m}": "Couldn't read the screen: {m}",
+  "{total} ({each} c/u)": "{total} ({each} each)"
 }

@@ -18,6 +18,8 @@ import { gameInfo, GAMES, type GameId } from '../shared/games'
 import { PobService } from './pob/pobService'
 import { encodeBuildCode } from './pob/codes'
 import { ninjaCategories, ninjaOverview, ninjaPrices } from './ninja'
+import { readGameScreen, stopOcr } from './screenOcr'
+import { buildPriceIndex, findRewardRows, formatReward, matchItem, type PriceIndex, type RewardLabel, type RewardPayload } from '../shared/rewardPrices'
 import { applyUpdate, checkNow, startUpdater, updateStatus } from './updater'
 import type { PobEditOp, PobKpi } from '../shared/pob'
 import { tr } from '../shared/i18n'
@@ -252,12 +254,155 @@ function syncShortcuts() {
     const text = await copyItemUnderCursor()
     showPanel('pob', text ? { tab: 'item', itemText: text } : { tab: 'item', error: tr('No hay ningún objeto bajo el cursor.') })
   })
+  bind(s.hotkeys.rewardPrices, () => (rewardTimer && !loadSettings().rewardPricesAuto ? stopRewardScan() : startRewardScan(true)))
   for (const preset of s.regexPresets) {
     bind(preset.hotkey, () => {
       if (gameFocused) pasteIntoStashSearch(preset.regex)
     })
   }
   setBusyHotkeys(busy)
+}
+
+// ---------- Precios de la lista de recompensas (Expedición) ----------
+// Con el atajo (o siempre, si está activado en Ajustes) se lee la pantalla con el OCR de Windows cada poco,
+// mientras la lista esté abierta: así los precios siguen a la lista al hacer scroll y se van al cerrarla.
+
+let rewardTimer: NodeJS.Timeout | null = null
+let rewardBusy = false
+let rewardMisses = 0
+let rewardIdx: { prices: Record<string, number>; idx: PriceIndex } | null = null
+const REWARD_EVERY_MS = 1200
+
+async function rewardLeague(): Promise<string> {
+  const s = loadSettings()
+  if (s.league) return s.league
+  const r = await tradeApi.leagues()
+  return (r.result ?? []).find((l: any) => !l.realm || l.realm === 'poe2')?.id ?? 'Standard'
+}
+
+// Lo que poe.ninja no tiene (gemas sueltas como "Skill: Rain of Blades", y algunas runas) se mira en trade:
+// mediana de los 10 anuncios más baratos. Una búsqueda por objeto cada 30 min como mucho; mientras llega,
+// la fila sale con "…" y la siguiente lectura ya la trae.
+const tradePrices = new Map<string, { at: number; ex: number | null | undefined }>()
+let tradeCurrencies: Promise<Map<string, string>> | null = null
+/** Nombres de la lista oficial de trade (monedas, runas, núcleos…) para reconocer filas que poe.ninja no tiene. */
+let tradeNameIdx: PriceIndex | null = null
+
+function currencyNames(): Promise<Map<string, string>> {
+  tradeCurrencies ??= tradeApi.static().then((r) => {
+    const m = new Map<string, string>()
+    for (const g of r.result ?? []) for (const e of g.entries ?? []) if (e.id && e.text) m.set(e.id, e.text)
+    return m
+  })
+  tradeCurrencies.catch(() => (tradeCurrencies = null))
+  return tradeCurrencies
+}
+
+function tradePrice(type: string, gem: boolean, prices: Record<string, number>): number | null | undefined {
+  const key = type.toLowerCase()
+  const c = tradePrices.get(key)
+  if (c && (c.ex === undefined || Date.now() - c.at < 30 * 60_000)) return c.ex
+  const entry: { at: number; ex: number | null | undefined } = { at: Date.now(), ex: undefined }
+  tradePrices.set(key, entry)
+  void (async () => {
+    try {
+      const league = await rewardLeague()
+      const body = {
+        query: { status: { option: 'available' }, type, ...(gem ? { filters: { misc_filters: { filters: { corrupted: { option: 'false' } } } } } : {}) },
+        sort: { price: 'asc' },
+      }
+      const found = await tradeApi.search(league, body)
+      if (!found.result.length) return void (entry.ex = null)
+      const [listings, names] = await Promise.all([tradeApi.fetch(found.result.slice(0, 10), found.id), currencyNames()])
+      const values = listings.result
+        .map((r: any) => r?.listing?.price)
+        .filter((p: any) => p?.amount > 0)
+        .map((p: any) => p.amount * (prices[names.get(p.currency) ?? ''] ?? 0))
+        .filter((v: number) => v > 0)
+        .sort((a: number, b: number) => a - b)
+      entry.ex = values.length ? values[Math.floor(values.length / 2)] : null
+    } catch (e) {
+      console.warn('Precio en trade:', type, e)
+      entry.ex = null
+    }
+    entry.at = Date.now()
+  })()
+  return undefined
+}
+
+function sendRewards(payload: RewardPayload) {
+  if (alive(overlayWin)) overlayWin.webContents.send('rewards:show', payload)
+}
+
+function startRewardScan(manual: boolean) {
+  if (loadSettings().game !== 'poe2') return
+  rewardMisses = 0
+  if (manual) sendRewards({ labels: [], status: 'searching' })
+  if (rewardTimer) return
+  void scanRewards()
+  rewardTimer = setInterval(() => void scanRewards(), REWARD_EVERY_MS)
+}
+
+function stopRewardScan(status?: 'none' | 'error', message?: string) {
+  if (rewardTimer) clearInterval(rewardTimer)
+  rewardTimer = null
+  sendRewards({ labels: [], status, message })
+}
+
+async function scanRewards() {
+  if (rewardBusy || !alive(overlayWin)) return
+  const auto = loadSettings().rewardPricesAuto
+  // Fuera del juego no se lee nada (el modo automático sigue esperando a que vuelvas).
+  if (!gameFocused) {
+    if (!auto) stopRewardScan()
+    else sendRewards({ labels: [] })
+    return
+  }
+  rewardBusy = true
+  try {
+    const game = overlayWin.getBounds()
+    const [read, prices] = await Promise.all([readGameScreen(game), rewardLeague().then(ninjaPrices)])
+    if (rewardIdx?.prices !== prices) rewardIdx = { prices, idx: buildPriceIndex(prices) }
+    if (!tradeNameIdx) void currencyNames().then((m) => (tradeNameIdx = buildPriceIndex(Object.fromEntries([...m.values()].map((n) => [n, 1])))))
+    const rows = findRewardRows(read.lines, rewardIdx.idx, read.width)
+    const divine = prices['Divine Orb'] ?? 0
+    const labels: RewardLabel[] = rows.map((r) => {
+      let pending = false
+      const tradeName = r.each === undefined ? (r.gem ?? (tradeNameIdx ? matchItem(r.name, tradeNameIdx)?.[0] : undefined)) : undefined
+      if (tradeName) {
+        const ex = tradePrice(tradeName, !!r.gem, prices)
+        if (ex) Object.assign(r, { each: ex, approx: true })
+        pending = ex === undefined
+      }
+      const f = formatReward(r, divine)
+      return {
+        x: read.area.x - game.x + r.right / read.scale + 14,
+        y: read.area.y - game.y + r.y / read.scale,
+        h: r.h / read.scale,
+        text: f?.text ?? (pending ? '…' : '?'),
+        unit: f?.unit,
+      }
+    })
+    if (rows.length) {
+      rewardMisses = 0
+      sendRewards({ labels })
+    } else if (++rewardMisses >= 3 && !auto) {
+      // Con el atajo: si no hay lista, se para (y se avisa si no llegó a verse nunca).
+      stopRewardScan('none')
+    } else sendRewards({ labels: [], status: auto ? undefined : 'searching' })
+  } catch (e) {
+    console.warn('Precios en pantalla:', e)
+    stopRewardScan('error', e instanceof Error ? e.message : String(e))
+  } finally {
+    rewardBusy = false
+  }
+}
+
+/** Modo automático: escanea siempre con el juego delante. */
+function syncRewardAuto() {
+  const s = loadSettings()
+  if (s.rewardPricesAuto && s.game === 'poe2') startRewardScan(false)
+  else if (rewardTimer) stopRewardScan()
 }
 
 /** Atajos que Windows no nos deja usar porque otra app ya los tiene (p. ej. Ctrl+D con Copilot). */
@@ -410,6 +555,7 @@ function registerIpc() {
     const s = saveSettings(patch)
     broadcast('settings:changed', s)
     if (patch.hotkeys || patch.regexPresets) syncShortcuts()
+    if (patch.rewardPricesAuto !== undefined) syncRewardAuto()
     if (pathChanged) startLogWatcher()
     if ((patch.locale && patch.locale !== before.locale) || patch.guideOverlay !== undefined) setTrayMenu()
     if (titleChanged) {
@@ -680,6 +826,7 @@ if (!app.requestSingleInstanceLock()) {
     startLogWatcher()
     syncShortcuts()
     syncInputHook()
+    syncRewardAuto()
     startUpdater((s) => broadcast('update:status', s), () => createDesktopWindow())
     // Si la app arranca con un run en marcha y el juego no está abierto, el cronómetro no sigue contando.
     setTimeout(() => {
@@ -699,5 +846,6 @@ if (!app.requestSingleInstanceLock()) {
     globalShortcut.unregisterAll()
     if (inputHook) uIOhook.stop()
     pob.stop()
+    stopOcr()
   })
 }

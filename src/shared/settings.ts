@@ -36,12 +36,16 @@ export interface Settings {
     regex: string
     pob: string
     pobCompare: string
+    /** Precios en pantalla de la lista de recompensas (Expedición). */
+    rewardPrices: string
   }
   regexPresets: RegexPreset[]
   /** Guía importada por el usuario (formato Exile UI). null = guía incluida. */
   customGuide: RawGuide | null
   leveling: LevelingState
   /** Caja compacta de la guía encima del juego. */
+  /** Precios de la lista de recompensas siempre que salga en pantalla (si no, solo al pulsar el atajo). */
+  rewardPricesAuto: boolean
   /** Overlay encima del juego: panel a la derecha o ventana completa en el centro. */
   overlayLayout: 'side' | 'center'
   /** Guía de leveo encima del juego. Desactivada por defecto: se activa desde Leveo, la bandeja o Ajustes. */
@@ -98,12 +102,14 @@ export const DEFAULT_SETTINGS: Settings = {
     regex: 'CommandOrControl+Shift+R',
     pob: 'CommandOrControl+Shift+B',
     pobCompare: 'CommandOrControl+Shift+D',
+    rewardPrices: 'CommandOrControl+Shift+E',
   },
   regexPresets: [],
   customGuide: null,
   leveling: initialState(),
   guideOverlay: false,
   overlayLayout: 'side',
+  rewardPricesAuto: false,
   guideBoxAnchor: { ...DEFAULT_GUIDE_ANCHOR },
   guideBoxScale: 1,
   speedrunTimerAnchor: { ...DEFAULT_TIMER_ANCHOR },

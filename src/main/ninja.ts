@@ -61,6 +61,8 @@ function priceData(league: string): Promise<PriceData> {
 }
 
 // ---------------------------------------------------------------- Economía (todas las categorías)
+// Iconos: los de moneda llegan de assets.poe.ninja (desde la 1.0) y los de únicos de web.poecdn.com.
+// Los dos tienen que estar permitidos en img-src (src/renderer/index.html).
 const CDN = 'https://web.poecdn.com'
 const img = (src?: string) => (!src ? '' : src.startsWith('http') ? src : CDN + src)
 const overviewCache = new Map<string, { at: number; data: Promise<MarketOverview> }>()

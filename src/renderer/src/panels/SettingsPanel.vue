@@ -36,6 +36,7 @@ const hotkeyLabels: Record<keyof Settings['hotkeys'], string> = {
   regex: 'Regex',
   pob: 'Path of Building',
   pobCompare: tr('Comparar objeto con mi build (bajo el cursor)'),
+  rewardPrices: tr('Precios de la lista de recompensas (Expedición)'),
 }
 
 /** Convierte una pulsación en un acelerador de Electron ("CommandOrControl+Shift+D"). */
@@ -117,6 +118,15 @@ const pretty = (a: string) => a.replace('CommandOrControl', 'Ctrl')
         {{ $t('Ocupado por otra app: elige otra tecla') }}
       </span>
     </div>
+
+    <h3>{{ $t('Precios de recompensas en pantalla') }}</h3>
+    <p class="muted small">
+      {{ $t('En la lista de recompensas de Expedición (Runeshape Combinations), pulsa {key} y saldrá el precio de poe.ninja al lado de cada fila. La app lee la pantalla con el OCR de Windows: no toca el juego.', { key: pretty(state.settings!.hotkeys.rewardPrices) || '—' }) }}
+    </p>
+    <label class="row">
+      <input type="checkbox" :checked="state.settings!.rewardPricesAuto" @change="updateSettings({ rewardPricesAuto: ($event.target as HTMLInputElement).checked })" />
+      {{ $t('Automático: mostrar los precios siempre que salga la lista (lee la pantalla cada segundo y gasta algo más de CPU)') }}
+    </label>
 
     <h3>{{ $t('Client.txt (guía de leveo)') }}</h3>
     <p class="small">

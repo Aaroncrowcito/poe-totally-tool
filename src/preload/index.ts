@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { Settings, PanelId } from '../shared/settings'
 import type { LevelingState } from '../shared/leveling'
 import type { UpdateStatus } from '../shared/update'
+import type { RewardPayload } from '../shared/rewardPrices'
 import type { GameId } from '../shared/games'
 import type { PobCalcs, PobWhatIf, PobUniqueAdvice, PobRuneOptions, PobGemInsights, PobClassInfo, PobConfigSection, PobEditOp, PobEditResult, PobEngineStatus, PobGemInfo, PobItemCompare, PobKpi, PobNodePreview, PobRecommend, PobSummary, PobTreeGeometry } from '../shared/pob'
 import type { CraftData } from '../shared/craft'
@@ -30,6 +31,7 @@ const api = {
   logStatus: (): Promise<{ path: string | null }> => ipcRenderer.invoke('log:status'),
   busyHotkeys: (): Promise<string[]> => ipcRenderer.invoke('hotkeys:busy'),
   onBusyHotkeys: (cb: (busy: string[]) => void) => on('hotkeys:busy', cb),
+  onRewards: (cb: (p: RewardPayload) => void) => on('rewards:show', cb),
   gameStatus: (): Promise<{ attached: boolean }> => ipcRenderer.invoke('game:status'),
 
   trade: {
