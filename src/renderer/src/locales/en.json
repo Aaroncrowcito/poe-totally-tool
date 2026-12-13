@@ -1581,5 +1581,8 @@
   "Ventana completa en el centro": "Full window in the center",
   "Mandar a la derecha": "Send to the right",
   "Centro": "Center",
-  "Derecha": "Right"
+  "Derecha": "Right",
+  "Atajo ocupado por otra app: {keys}": "Hotkey taken by another app: {keys}",
+  "Otra aplicación (por ejemplo Copilot) ya usa esa tecla. Cámbiala en Ajustes → Atajos.": "Another app (for example Copilot) already uses that key. Change it in Settings → Hotkeys.",
+  "Ocupado por otra app: elige otra tecla": "Taken by another app: pick another key"
 }

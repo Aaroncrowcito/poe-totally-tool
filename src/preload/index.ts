@@ -28,6 +28,8 @@ const api = {
   setHitRegions: (r: { x: number; y: number; width: number; height: number }[]) => ipcRenderer.invoke('overlay:regions', r),
   holdInteractive: (on: boolean) => ipcRenderer.invoke('overlay:hold', on),
   logStatus: (): Promise<{ path: string | null }> => ipcRenderer.invoke('log:status'),
+  busyHotkeys: (): Promise<string[]> => ipcRenderer.invoke('hotkeys:busy'),
+  onBusyHotkeys: (cb: (busy: string[]) => void) => on('hotkeys:busy', cb),
   gameStatus: (): Promise<{ attached: boolean }> => ipcRenderer.invoke('game:status'),
 
   trade: {

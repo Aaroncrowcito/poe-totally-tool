@@ -4,9 +4,29 @@
 import { actOf, type GuidePage } from './guide'
 import { completePages, defaultSpeedrun, type PauseReason, type SpeedrunData } from './speedrun'
 
+/** Versión de la guía incluida. Al cambiar (1.0: sin interludios, 98 páginas en vez de 136), las páginas y los
+ *  splits guardados ya no corresponden: la guía se recoloca por zona y los PB van aparte. */
+export const GUIDE_REV = '1.0'
+
+/** Variante de la guía (incluida, con su versión, o importada, y sus opciones): cada una tiene su PB de speedrun. */
+export function guideVariantKey(custom: boolean, l: { leagueStart: boolean; optionals: boolean }): string {
+  return `${custom ? 'c' : 'd' + GUIDE_REV}|${l.leagueStart}|${l.optionals}`
+}
+
+/** Progreso guardado con la guía de antes: se coloca en la página siguiente a la última zona visitada
+ *  (o al principio) y se olvidan los splits de esa guía. null = no hace falta. */
+export function migrateGuide(pages: GuidePage[], l: LevelingState): LevelingState | null {
+  if (l.guideRev === GUIDE_REV) return null
+  const start = nextVisible(pages, 0)
+  const page = (l.areaId ? resyncPage(pages, 0, l.areaId) : null) ?? start
+  return { ...l, page, guideRev: GUIDE_REV, splits: {}, finished: undefined }
+}
+
 export interface LevelingState {
   /** Índice global de la página actual (ver GuidePage.index). */
   page: number
+  /** Versión de la guía incluida con la que se guardó la página (ver GUIDE_REV). */
+  guideRev?: string
   leagueStart: boolean
   optionals: boolean
   runStartedAt?: number
@@ -37,6 +57,7 @@ export interface LevelingState {
 export function initialState(prev?: Partial<LevelingState>): LevelingState {
   return {
     page: 0,
+    guideRev: GUIDE_REV,
     leagueStart: prev?.leagueStart ?? true,
     optionals: prev?.optionals ?? false,
     actSplits: {},

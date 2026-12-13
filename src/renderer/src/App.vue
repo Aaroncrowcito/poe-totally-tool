@@ -75,6 +75,7 @@ function onKey(e: KeyboardEvent) {
   }
 }
 
+const TUTORIAL_KEY = 'poe-companion.tutorialSeen'
 const offs: (() => void)[] = []
 onMounted(async () => {
   await initStore()
@@ -83,9 +84,12 @@ onMounted(async () => {
   // La primera vez (con el juego ya elegido) se enseña el tutorial.
   // Queda marcado como visto al enseñarlo: si se cierra la ventana a medias no vuelve a salir (está en Ayuda).
   // Si la ventana se va a recargar por el idioma, se espera a después de la recarga.
-  if (mode === 'window' && state.settings && !state.settings.tutorialDone && state.settings.locale === locale.value) {
-    tutorialOpen.value = true
-    updateSettings({ tutorialDone: true })
+  // También se apunta en la ventana (localStorage), por si el archivo de ajustes no se llega a guardar.
+  const seen = localStorage.getItem(TUTORIAL_KEY) === '1'
+  if (mode === 'window' && state.settings && state.settings.locale === locale.value) {
+    if (!state.settings.tutorialDone && !seen) tutorialOpen.value = true
+    if (!seen) localStorage.setItem(TUTORIAL_KEY, '1')
+    if (!state.settings.tutorialDone) updateSettings({ tutorialDone: true }).catch(() => {})
   }
   offs.push(
     api.onPanelShow(({ panel, payload: p }) => {

@@ -2,10 +2,13 @@
 import guideJson from './data/exile-ui/guide.json'
 import areasJson from './data/exile-ui/areas.json'
 import assetsJson from './data/exile-ui/assets.json'
+// Actos 5 y 6 (1.0), que la guía de Exile UI aún no trae: nombres y niveles sacados del juego (scripts/gen-acts-data.mjs).
+import actsExtraJson from './data/acts-extra.json'
 import type { Area, RawGuide } from './guide'
 
 export const DEFAULT_GUIDE = guideJson as unknown as RawGuide
-export const AREAS = areasJson as Area[][]
+// Si Exile UI añade esas zonas, sus datos (con nivel recomendado) mandan sobre los nuestros.
+export const AREAS = [...(actsExtraJson as Area[][]), ...(areasJson as Area[][])]
 export const ASSETS = assetsJson as { icons: string[]; hints: string[]; layouts: string[] }
 
 /** Layouts de una zona agrupados en árbol: "g1_13_1 2_1.jpg" es hijo de "g1_13_1 2.jpg". */

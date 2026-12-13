@@ -22,7 +22,9 @@ export const state = reactive<{
   update: UpdateStatus | null
   logPath: string | null
   gameAttached: boolean
-}>({ settings: null, leveling: null, update: null, logPath: null, gameAttached: false })
+  /** Atajos que tiene otra app y Windows no nos deja usar. */
+  busyHotkeys: string[]
+}>({ settings: null, leveling: null, update: null, logPath: null, gameAttached: false, busyHotkeys: [] })
 
 /** Juego activo (PoE2 mientras no se haya elegido). */
 export const game = computed(() => gameInfo(state.settings?.game))
@@ -44,6 +46,8 @@ export async function initStore() {
   state.update = await api.updateStatus()
   api.onUpdateStatus((u) => (state.update = u))
   api.onLogStatus((l) => (state.logPath = l.path))
+  state.busyHotkeys = await api.busyHotkeys()
+  api.onBusyHotkeys((b) => (state.busyHotkeys = b))
 }
 
 export async function updateSettings(patch: Partial<Settings>) {

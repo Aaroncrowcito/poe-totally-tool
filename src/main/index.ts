@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, screen, shell, Tray } from 'electron'
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, screen, shell, Tray } from 'electron'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import { OverlayController, OVERLAY_WINDOW_OPTS } from 'electron-overlay-window'
@@ -8,7 +8,7 @@ import { setTradeGame, tradeApi } from './tradeApi'
 import { ClientLogWatcher, findClientLog } from './clientLogWatcher'
 import { foregroundIsGame } from './gameWindow'
 import { copyItemUnderCursor, pasteIntoStashSearch } from './gameInput'
-import { initialState, nextVisible, onAreaEntered, onZoneLoaded, prevVisible, type LevelingState } from '../shared/leveling'
+import { guideVariantKey, initialState, migrateGuide, nextVisible, onAreaEntered, onZoneLoaded, prevVisible, type LevelingState } from '../shared/leveling'
 import { completePages, onAway, onBack, onMenuInput, togglePause, type MenuInput, type SplitMode } from '../shared/speedrun'
 import { uIOhook, UiohookKey } from 'uiohook-napi'
 import { flattenGuide, type GuidePage } from '../shared/guide'
@@ -224,10 +224,11 @@ function syncShortcuts() {
   globalShortcut.unregisterAll()
   if (!shouldRegister) return
   const s = loadSettings()
+  const busy: string[] = []
   const bind = (accel: string | undefined, fn: () => void) => {
     if (!accel) return
     try {
-      if (!globalShortcut.register(accel, fn)) console.warn(`Atajo ocupado: ${accel}`)
+      if (!globalShortcut.register(accel, fn)) busy.push(accel)
     } catch (e) {
       console.warn(`Atajo no válido: ${accel}`, e)
     }
@@ -256,6 +257,28 @@ function syncShortcuts() {
       if (gameFocused) pasteIntoStashSearch(preset.regex)
     })
   }
+  setBusyHotkeys(busy)
+}
+
+/** Atajos que Windows no nos deja usar porque otra app ya los tiene (p. ej. Ctrl+D con Copilot). */
+let busyHotkeys: string[] = []
+const warnedHotkeys = new Set<string>()
+function setBusyHotkeys(busy: string[]) {
+  if (busy.join() !== busyHotkeys.join()) {
+    busyHotkeys = busy
+    broadcast('hotkeys:busy', busy)
+  }
+  // Aviso de Windows una vez por atajo y sesión, para que se entienda por qué la tecla abre otra cosa.
+  const fresh = busy.filter((a) => !warnedHotkeys.has(a))
+  if (!fresh.length || !Notification.isSupported()) return
+  fresh.forEach((a) => warnedHotkeys.add(a))
+  const keys = fresh.map((a) => a.replace(/CommandOrControl|CmdOrCtrl/g, 'Ctrl')).join(', ')
+  const n = new Notification({
+    title: tr('Atajo ocupado por otra app: {keys}', { keys }),
+    body: tr('Otra aplicación (por ejemplo Copilot) ya usa esa tecla. Cámbiala en Ajustes → Atajos.'),
+  })
+  n.on('click', () => showPanel('settings'))
+  n.show()
 }
 
 // ---------- Client.txt / leveo ----------
@@ -281,7 +304,7 @@ let pagesCache: { key: string; pages: GuidePage[] } | null = null
 /** Variante de la guía (por defecto o importada, y sus opciones): cada una tiene su propio PB de speedrun. */
 function guideVariant(): string {
   const s = loadSettings()
-  return `${s.customGuide ? 'c' : 'd'}|${s.leveling.leagueStart}|${s.leveling.optionals}`
+  return guideVariantKey(!!s.customGuide, s.leveling)
 }
 function guidePages(): GuidePage[] {
   const s = loadSettings()
@@ -583,6 +606,7 @@ function registerIpc() {
   ipcMain.handle('ninja:overview', (_e, league: string, type: string, force?: boolean) => ninjaOverview(league, type, force))
   ipcMain.handle('pob:encode', (_e, xml: string) => encodeBuildCode(xml))
   // Economía: cookie de sesión (cifrada) y prueba de acceso al alijo de PoE2.
+  ipcMain.handle('hotkeys:busy', () => busyHotkeys)
   ipcMain.handle('update:status', () => updateStatus())
   ipcMain.handle('update:check', () => checkNow())
   ipcMain.handle('update:apply', () =>
@@ -643,6 +667,11 @@ if (!app.requestSingleInstanceLock()) {
     // La prueba de Economía con la cookie de sesión (0.4.x en desarrollo) dejaba la cookie cifrada aquí: ya no se usa.
     for (const f of ['session.bin', 'account.json']) rmSync(join(app.getPath('userData'), f), { force: true })
     setTradeGame(loadSettings().game ?? 'poe2')
+    // Progreso guardado con la guía de antes de la 1.0: se recoloca en la guía nueva.
+    if (!loadSettings().customGuide) {
+      const moved = migrateGuide(guidePages(), loadSettings().leveling)
+      if (moved) saveSettings({ leveling: moved })
+    }
     createTray()
     createOverlayWindow()
     // Al abrir el ejecutable se muestra la ventana principal (elegir juego, herramientas).

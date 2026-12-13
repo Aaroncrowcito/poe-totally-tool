@@ -145,7 +145,8 @@ export function commonTitle(names: string[]): string {
   return p.replace(/[\s\-–—:·|,]+$/, '').trim()
 }
 
-/** Etapa de una versión por su nombre (Acto 1 < Acto 2 < … < Interludios < endgame). null = no se sabe. */
+/** Etapa de una versión por su nombre (Acto 1 < … < Acto 6 < Interludios < endgame). null = no se sabe.
+ *  Los interludios desaparecieron en la 1.0, pero siguen en builds de antes. */
 export function stageRank(label: string): number | null {
   const l = label.toLowerCase()
   const act = /\b(?:act|acto)\s*(\d)/.exec(l)
@@ -165,8 +166,10 @@ function rankByLevel(level: number): number {
   if (level <= 16) return 11
   if (level <= 30) return 12
   if (level <= 45) return 13
-  if (level <= 55) return 14
-  if (level <= 65) return 20
+  // 1.0: el acto 4 acaba hacia el nivel 52; los actos 5 y 6 (sin interludios) llegan hasta el endgame.
+  if (level <= 52) return 14
+  if (level <= 59) return 15
+  if (level <= 65) return 16
   if (level <= 80) return 30
   return 32
 }

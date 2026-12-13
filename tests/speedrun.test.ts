@@ -34,10 +34,10 @@ describe('speedrun', () => {
       // La vuelta a la caravana no es un split nuevo: Jamanra pasa a la siguiente zona.
       ['Desert', 'Jamanra'],
     ])
-    // La guía de verdad tiene decenas de jefes y un split por acto/interludio.
+    // La guía de la 1.0 (sin interludios) tiene decenas de jefes y un split por acto (1 a 4).
     const real = flattenGuide(DEFAULT_GUIDE, { leagueStart: true, optionals: false })
-    expect(splitList(real, 'boss').length).toBeGreaterThan(30)
-    expect(splitList(real, 'act').length).toBe(7)
+    expect(splitList(real, 'boss').length).toBeGreaterThan(20)
+    expect(splitList(real, 'act').length).toBe(4)
     const zones = splitList(real, 'zone')
     expect(new Set(zones.map((z) => z.label)).size).toBe(zones.length)
   })

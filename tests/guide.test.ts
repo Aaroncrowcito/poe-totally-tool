@@ -12,7 +12,7 @@ import {
   type RawGuide,
 } from '../src/shared/guide'
 import { AREAS, ASSETS, DEFAULT_GUIDE, layoutsFor } from '../src/shared/guideData'
-import { initialState, nextVisible, onAreaEntered } from '../src/shared/leveling'
+import { GUIDE_REV, guideVariantKey, initialState, migrateGuide, nextVisible, onAreaEntered, resyncPage } from '../src/shared/leveling'
 import { parseLogLine } from '../src/shared/clientLog'
 
 const ctx = { areas: buildAreaIndex(AREAS), hints: buildHintIndex(ASSETS.hints), currentAct: '1' }
@@ -145,7 +145,7 @@ describe('leveling: avance', () => {
   it('personaje nuevo: la primera zona con la guía avanzada vuelve al principio', () => {
     const s = { ...initialState(), page: pageOf('g3_5') }
     expect(onAreaEntered(pages, s, 'g1_1', 1, 1000).page).toBe(nextVisible(pages, 0))
-    expect(vis.length).toBeGreaterThan(100)
+    expect(vis.length).toBeGreaterThan(90)
   })
 
   it('timers por acto', () => {
@@ -202,3 +202,23 @@ describe('guide: mayúsculas', () => {
     expect(titleCase('Acto 2 | the red vale')).toBe('Acto 2 | The Red Vale')
   })
 })
+
+describe('guía de la 1.0', () => {
+  const pages = flattenGuide(DEFAULT_GUIDE, { leagueStart: true, optionals: false })
+  it('el progreso de la guía de antes se recoloca por la última zona', () => {
+    const old = { ...initialState(), guideRev: undefined, page: 130, areaId: 'g2_6', splits: { pg5: 1000 } }
+    const m = migrateGuide(pages, old)!
+    expect(m.guideRev).toBe(GUIDE_REV)
+    expect(m.page).toBeLessThan(pages.length)
+    expect(m.page).toBe(resyncPage(pages, 0, 'g2_6'))
+    expect(m.splits).toEqual({})
+  })
+  it('sin zona conocida vuelve al principio; con la guía nueva no se toca', () => {
+    expect(migrateGuide(pages, { ...initialState(), guideRev: undefined, page: 120 })!.page).toBe(nextVisible(pages, 0))
+    expect(migrateGuide(pages, { ...initialState(), page: 40 })).toBeNull()
+  })
+  it('los PB de la guía nueva van aparte de los de antes', () => {
+    expect(guideVariantKey(false, { leagueStart: true, optionals: false })).not.toBe('d|true|false')
+  })
+})
+

@@ -113,6 +113,9 @@ const pretty = (a: string) => a.replace('CommandOrControl', 'Ctrl')
         placeholder="—"
         @keydown="captureHotkey(key, $event)"
       />
+      <span v-if="state.settings!.hotkeys[key] && state.busyHotkeys.includes(state.settings!.hotkeys[key])" class="busy">
+        {{ $t('Ocupado por otra app: elige otra tecla') }}
+      </span>
     </div>
 
     <h3>{{ $t('Client.txt (guía de leveo)') }}</h3>
@@ -156,6 +159,7 @@ const pretty = (a: string) => a.replace('CommandOrControl', 'Ctrl')
 </template>
 
 <style scoped>
+.busy { color: #e07a5f; font-size: 12.5px; flex-basis: 100%; text-align: right; }
 .about { display: flex; align-items: center; gap: 12px; margin: 6px 0 10px; }
 .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
 .theme {
@@ -171,7 +175,7 @@ const pretty = (a: string) => a.replace('CommandOrControl', 'Ctrl')
 }
 .theme.plain { background: repeating-linear-gradient(135deg, #14110e 0 8px, #0f0d0b 8px 16px); }
 .theme.plain span { background: none; text-align: center; top: 50%; bottom: auto; transform: translateY(-50%); padding: 0; color: var(--muted); }
-.hk { padding: 4px 0; border-bottom: 1px solid var(--line); }
+.hk { padding: 4px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .kbd-input { width: 200px; text-align: center; font-family: Consolas, monospace; cursor: pointer; }
 .kbd-input:focus { border-color: var(--gold); background: var(--bg-3); }
 </style>

@@ -1,0 +1,134 @@
+[
+ [
+  {
+   "id": "g5_town",
+   "name": "the hideaway"
+  },
+  {
+   "id": "g5_1",
+   "name": "oriath harbour",
+   "lvl": 54
+  },
+  {
+   "id": "g5_2",
+   "name": "slums of theopolis",
+   "lvl": 54
+  },
+  {
+   "id": "g5_3_1",
+   "name": "the cisterns",
+   "lvl": 55
+  },
+  {
+   "id": "g5_4",
+   "name": "den of pleasure",
+   "lvl": 59
+  },
+  {
+   "id": "g5_5",
+   "name": "plaza of patrons",
+   "lvl": 55
+  },
+  {
+   "id": "g5_6",
+   "name": "the grand arena",
+   "lvl": 56
+  },
+  {
+   "id": "g5_7",
+   "name": "eternal pantheon",
+   "lvl": 56
+  },
+  {
+   "id": "g5_8_1",
+   "name": "the hallowed tombs",
+   "lvl": 56
+  },
+  {
+   "id": "g5_8_2",
+   "name": "blighted crypt",
+   "lvl": 58
+  },
+  {
+   "id": "g5_9",
+   "name": "gardens of cecilia",
+   "lvl": 57
+  },
+  {
+   "id": "g5_10",
+   "name": "fallen estates",
+   "lvl": 57
+  },
+  {
+   "id": "g5_11",
+   "name": "estate of the high templar",
+   "lvl": 58
+  },
+  {
+   "id": "g5_12",
+   "name": "the undercroft",
+   "lvl": 58
+  },
+  {
+   "id": "g5_13",
+   "name": "cradle of the nine",
+   "lvl": 59
+  },
+  {
+   "id": "g5_14",
+   "name": "the procession hall",
+   "lvl": 59
+  },
+  {
+   "id": "g5_15",
+   "name": "noble terraces",
+   "lvl": 60
+  },
+  {
+   "id": "g5_16",
+   "name": "square of the saviour",
+   "lvl": 60
+  }
+ ],
+ [
+  {
+   "id": "g6_town",
+   "name": "all that remains"
+  },
+  {
+   "id": "g6_1",
+   "name": "corrupted expanse",
+   "lvl": 61
+  },
+  {
+   "id": "g6_2",
+   "name": "asala's dream",
+   "lvl": 61
+  },
+  {
+   "id": "g6_3",
+   "name": "doryani's dream",
+   "lvl": 61
+  },
+  {
+   "id": "g6_4",
+   "name": "tavakai's dream",
+   "lvl": 61
+  },
+  {
+   "id": "g6_5",
+   "name": "oriana's dream",
+   "lvl": 63
+  },
+  {
+   "id": "g6_6_1",
+   "name": "domain of the beast",
+   "lvl": 64
+  },
+  {
+   "id": "g6_6_2",
+   "name": "nexus of nightmare",
+   "lvl": 64
+  }
+ ]
+]

@@ -1,5 +1,5 @@
 Contenido de la guía de leveo, iconos, pistas y layouts de zonas importado de
-Exile UI (https://github.com/Lailloken/Exile-UI), commit 9fe2da26020e78b037664b89aa0c32963ebaa95a.
+Exile UI (https://github.com/Lailloken/Exile-UI), commit a75937da.
 La guía de PoE2 deriva originalmente de la guía de campaña de u/xebtria:
 https://www.reddit.com/r/PathOfExile2/comments/1hy70wg/poe2_campaign_walkthrough_guide/
 

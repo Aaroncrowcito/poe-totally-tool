@@ -2,6 +2,7 @@
 import { computed, onUnmounted, ref, watchEffect } from 'vue'
 import { state } from './store'
 import { elapsed, splitList, splitRows, sumOfBest } from '../../shared/speedrun'
+import { guideVariantKey } from '../../shared/leveling'
 import {
   actLabel,
   actOf,
@@ -69,7 +70,7 @@ function zoneLabel(id: string): string {
 }
 
 /** Variante de la guía (igual que en el proceso principal): cada una tiene su PB. */
-const variant = computed(() => `${state.settings?.customGuide ? 'c' : 'd'}|${lv.value.leagueStart}|${lv.value.optionals}`)
+const variant = computed(() => guideVariantKey(!!state.settings?.customGuide, lv.value))
 
 export const speedrun = computed(() => {
   const l = lv.value
