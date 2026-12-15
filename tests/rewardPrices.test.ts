@@ -105,4 +105,13 @@ describe('precios de recompensas en pantalla', () => {
     // Precio sacado de anuncios de trade: aproximado.
     expect(formatReward({ ...row, qty: 1, each: 4.3, approx: true }, 180)).toEqual({ text: '~4.3', unit: 'ex' })
   })
+
+  it('formato en caos: convierte con el precio del Chaos Orb y pasa a divinas igual', () => {
+    const row = { name: "Artificer's Orb", qty: 3, each: 1.2, right: 0, y: 0, h: 0 }
+    const chaos = { unit: 'c' as const, ex: 0.5 }
+    expect(formatReward(row, 180, chaos)).toEqual({ text: '7.2 (2.4 c/u)', unit: 'c' })
+    expect(formatReward({ ...row, qty: 1, each: 202 }, 180, chaos)).toEqual({ text: '1.12', unit: 'div' })
+    // Sin precio del caos: en exaltadas.
+    expect(formatReward(row, 180, { unit: 'c', ex: 0 })).toEqual({ text: '3.6 (1.2 c/u)', unit: 'ex' })
+  })
 })

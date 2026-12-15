@@ -367,6 +367,9 @@ async function scanRewards() {
     if (!tradeNameIdx) void currencyNames().then((m) => (tradeNameIdx = buildPriceIndex(Object.fromEntries([...m.values()].map((n) => [n, 1])))))
     const rows = findRewardRows(read.lines, rewardIdx.idx, read.width)
     const divine = prices['Divine Orb'] ?? 0
+    const base = loadSettings().rewardCurrency === 'exalted'
+      ? { unit: 'ex' as const, ex: 1 }
+      : { unit: 'c' as const, ex: prices['Chaos Orb'] ?? 0 }
     const labels: RewardLabel[] = rows.map((r) => {
       let pending = false
       const tradeName = r.each === undefined ? (r.gem ?? (tradeNameIdx ? matchItem(r.name, tradeNameIdx)?.[0] : undefined)) : undefined
@@ -375,7 +378,7 @@ async function scanRewards() {
         if (ex) Object.assign(r, { each: ex, approx: true })
         pending = ex === undefined
       }
-      const f = formatReward(r, divine)
+      const f = formatReward(r, divine, base)
       return {
         x: read.area.x - game.x + r.right / read.scale + 14,
         y: read.area.y - game.y + r.y / read.scale,

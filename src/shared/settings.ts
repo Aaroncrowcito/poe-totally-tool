@@ -46,6 +46,8 @@ export interface Settings {
   /** Caja compacta de la guía encima del juego. */
   /** Precios de la lista de recompensas siempre que salga en pantalla (si no, solo al pulsar el atajo). */
   rewardPricesAuto: boolean
+  /** Moneda en la que se muestran los precios de la lista de recompensas (pasa a divinas si vale más de una). */
+  rewardCurrency: RewardCurrency
   /** Overlay encima del juego: panel a la derecha o ventana completa en el centro. */
   overlayLayout: 'side' | 'center'
   /** Guía de leveo encima del juego. Desactivada por defecto: se activa desde Leveo, la bandeja o Ajustes. */
@@ -110,6 +112,7 @@ export const DEFAULT_SETTINGS: Settings = {
   guideOverlay: false,
   overlayLayout: 'side',
   rewardPricesAuto: false,
+  rewardCurrency: 'chaos',
   guideBoxAnchor: { ...DEFAULT_GUIDE_ANCHOR },
   guideBoxScale: 1,
   speedrunTimerAnchor: { ...DEFAULT_TIMER_ANCHOR },
@@ -121,6 +124,8 @@ export const DEFAULT_SETTINGS: Settings = {
   tutorialDone: false,
   locale: 'en',
 }
+
+export type RewardCurrency = 'chaos' | 'exalted'
 
 export function mergeSettings(saved: Partial<Settings> & Record<string, any> | undefined): Settings {
   const s: Settings = {
@@ -138,6 +143,7 @@ export function mergeSettings(saved: Partial<Settings> & Record<string, any> | u
   if (!s.leveling || typeof (s.leveling as any).page !== 'number') s.leveling = initialState()
   s.leveling = withSpeedrun(s.leveling)
   delete (s as any).guide
+  if (s.rewardCurrency !== 'chaos' && s.rewardCurrency !== 'exalted') s.rewardCurrency = DEFAULT_SETTINGS.rewardCurrency
   delete (s as any).levelingMiniBar
   delete (s as any).guideBoxPos // antes era la esquina superior izquierda
   // Hasta la 0.1.3 la guía salía encima del juego por defecto (guideBox): ahora empieza desactivada.

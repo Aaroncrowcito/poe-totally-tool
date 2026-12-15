@@ -5,9 +5,12 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import { api } from '../store'
 import type { RewardPayload } from '../../../shared/rewardPrices'
 
-// Iconos del juego (scripts/gen-item-art.mjs): Exalted Orb y Divine Orb.
-const exaltedIcon = 'items/Currency_CurrencyAddModToRare.webp'
-const divineIcon = 'items/Currency_CurrencyModValues.webp'
+// Iconos del juego (scripts/gen-item-art.mjs): Chaos Orb, Exalted Orb y Divine Orb.
+const icons: Record<string, string> = {
+  c: 'items/Currency_CurrencyRerollRare.webp',
+  ex: 'items/Currency_CurrencyAddModToRare.webp',
+  div: 'items/Currency_CurrencyModValues.webp',
+}
 
 const data = ref<RewardPayload>({ labels: [] })
 let hideTimer: ReturnType<typeof setTimeout> | undefined
@@ -35,7 +38,7 @@ onUnmounted(() => {
       :class="['tag', { unknown: !l.unit }]"
       :style="{ left: `${l.x}px`, top: `${l.y}px`, fontSize: `${Math.max(13, Math.min(22, l.h * 0.75))}px` }"
     >
-      <img v-if="l.unit" :src="l.unit === 'div' ? divineIcon : exaltedIcon" alt="" />
+      <img v-if="l.unit" :src="icons[l.unit]" alt="" />
       <span>{{ l.text }}</span>
     </div>
     <div v-if="data.status" :class="['pill', data.status]">

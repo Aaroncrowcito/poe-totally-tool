@@ -20,7 +20,7 @@ export interface RewardLabel {
   y: number
   h: number
   text: string
-  unit?: 'ex' | 'div'
+  unit?: RewardUnit
 }
 
 /** Lo que el proceso principal manda al overlay en cada lectura. */
@@ -161,11 +161,20 @@ export function findRewardRows(lines: OcrLine[], idx: PriceIndex, imageWidth: nu
 }
 
 /** "224 (22.4 each)" en exaltadas, o en divinas si el total pasa de una divina. */
-export function formatReward(row: RewardRow, divineEx: number): { text: string; unit: 'ex' | 'div' } | null {
+export type RewardUnit = 'c' | 'ex' | 'div'
+
+/** Texto del precio: en la moneda base (caos o exaltadas; `baseEx` = exaltadas que vale una unidad de la base)
+ *  y en divinas si el total pasa de una. Sin precio de la moneda base, en exaltadas. */
+export function formatReward(
+  row: RewardRow,
+  divineEx: number,
+  base: { unit: 'c' | 'ex'; ex: number } = { unit: 'ex', ex: 1 },
+): { text: string; unit: RewardUnit } | null {
   if (row.each === undefined) return null
   const total = row.each * row.qty
-  const unit = divineEx > 0 && total >= divineEx ? 'div' : 'ex'
-  const k = unit === 'div' ? divineEx : 1
+  if (!(base.ex > 0)) base = { unit: 'ex', ex: 1 }
+  const unit: RewardUnit = divineEx > 0 && total >= divineEx ? 'div' : base.unit
+  const k = unit === 'div' ? divineEx : base.ex
   const f = (v: number) => (v >= 100 ? Math.round(v).toString() : v >= 10 ? v.toFixed(1) : v >= 1 ? v.toFixed(2).replace(/0$/, '') : v.toFixed(2))
   const t = row.qty > 1 ? tr('{total} ({each} c/u)', { total: f(total / k), each: f(row.each / k) }) : f(total / k)
   const text = row.approx ? `~${t}` : t

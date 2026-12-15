@@ -127,6 +127,14 @@ const pretty = (a: string) => a.replace('CommandOrControl', 'Ctrl')
       <input type="checkbox" :checked="state.settings!.rewardPricesAuto" @change="updateSettings({ rewardPricesAuto: ($event.target as HTMLInputElement).checked })" />
       {{ $t('Automático: mostrar los precios siempre que salga la lista (lee la pantalla cada segundo y gasta algo más de CPU)') }}
     </label>
+    <label class="row">
+      {{ $t('Moneda de los precios') }}
+      <select :value="state.settings!.rewardCurrency" @change="updateSettings({ rewardCurrency: ($event.target as HTMLSelectElement).value as 'chaos' | 'exalted' })">
+        <option value="chaos">{{ $t('Orbes de caos') }}</option>
+        <option value="exalted">{{ $t('Orbes exaltados') }}</option>
+      </select>
+      <span class="muted small">{{ $t('Si vale más de una divina, sale en divinas.') }}</span>
+    </label>
 
     <h3>{{ $t('Client.txt (guía de leveo)') }}</h3>
     <p class="small">
