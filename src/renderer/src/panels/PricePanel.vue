@@ -343,7 +343,9 @@ const miscActive = computed(() => Object.values(misc.value).filter((v) => v !== 
 
 // ---------- Resultados ----------
 
-const suggestion = computed(() => suggestedPrice(listings.value, notes.value.dropped.length))
+/** Mods que trade no reconoce: no se han buscado, así que el precio es menos fiable. */
+const unknownMods = computed(() => (filters.value.some((f) => f.mod?.source === 'explicit' && !f.stat && !f.foldedInto) ? 1 : 0))
+const suggestion = computed(() => suggestedPrice(listings.value, notes.value.dropped.length + unknownMods.value))
 const CONFIDENCE = {
   high: tr('Confianza alta'),
   medium: tr('Confianza media'),

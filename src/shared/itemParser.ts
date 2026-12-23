@@ -68,6 +68,10 @@ const SOURCE_SUFFIX = /\s*\((implicit|rune|enchant|crafted|desecrated|fractured)
 const IGNORED_SUFFIX = /\s*\((augmented|unmet)\)\s*$/i
 const RANGE = /(\d+(?:\.\d+)?)\(\s*-?\d+(?:\.\d+)?\s*-\s*-?\d+(?:\.\d+)?\s*\)/g
 const SINGLE_RANGE = /(\d+(?:\.\d+)?)\(\s*-?\d+(?:\.\d+)?\s*\)/g
+/** Coletilla de Ctrl+Alt+C en los mods que la calidad o los catalizadores no escalan. */
+const UNSCALABLE = /\s*[—–-]\s*Unscalable Value\s*$/i
+/** Opciones de un mod sin números, pegadas a la palabra: "Lesser Aegis Affinity(...)". No toca "(s)" ni "(implicit)". */
+const TEXT_OPTIONS = /(?<=[a-z'])\((?!s\))[^()]*\)/gi
 const NUMBER = /-?\d+(?:\.\d+)?/g
 
 export class ItemParseError extends Error {}
@@ -157,7 +161,8 @@ export function parseItem(rawText: string): ParsedItem {
     let sectionHasMods = false
     const sectionMods: ParsedMod[] = []
 
-    for (const line of section) {
+    for (const rawLine of section) {
+      const line = rawLine.startsWith('{') ? rawLine : rawLine.replace(UNSCALABLE, '').replace(TEXT_OPTIONS, '')
       // Cabeceras de modificador de Ctrl+Alt+C: { Prefix Modifier "Hale" (Tier: 5) — Life }
       if (line.startsWith('{')) {
         const affix = /Prefix/i.test(line) ? 'prefix' : /Suffix/i.test(line) ? 'suffix' : undefined

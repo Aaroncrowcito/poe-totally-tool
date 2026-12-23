@@ -64,6 +64,30 @@ describe('qué se busca', () => {
     expect(q.filters.misc_filters.filters.identified).toEqual({ option: 'true' })
   })
 
+  it('Ctrl+Alt+C: quita "(...)" y "— Unscalable Value" de los mods', () => {
+    const t = `Item Class: Jewels
+Rarity: Unique
+Pale Sovereign's Demand
+Diamond
+--------
+Limited to: 1
+--------
+Item Level: 82
+--------
+{ Unique Modifier }
+Grants Lesser Vitae Affinity(...) — Unscalable Value
+{ Unique Modifier }
+Grants Moderate Enhancement Affinity(Moderate Assault Affinity-Moderate Vitae Affinity) — Unscalable Value
+{ Unique Modifier — Lightning }
+25(20-30)% increased Lightning Damage — Unscalable Value
+--------
+A crown is only as heavy as the head beneath it.`
+    expect(full(t).mods.map((m) => m.text)).toEqual(['Grants Lesser Vitae Affinity', 'Grants Moderate Enhancement Affinity', '25% increased Lightning Damage'])
+    expect(full(t).mods[2].ranges).toEqual([[20, 30]])
+    expect(query(t).stats[0].filters.map((f: any) => f.id)).toEqual(['explicit.stat_1867001943|7', 'explicit.stat_3850797892|41'])
+    expect(parseItem(t.replace('Affinity(...)', 'Flask(s)')).mods[0].text).toBe('Grants Lesser Vitae Flask(s)')
+  })
+
   it('mágicos: base sacada del nombre y rareza mágica', () => {
     expect(resolveBase('Opaque Ultimate Mana Flask of the Copious', items)).toBe('Ultimate Mana Flask')
     const q = query(`Item Class: Tablet
