@@ -5,6 +5,7 @@ import type { UpdateStatus } from '../shared/update'
 import type { RewardPayload } from '../shared/rewardPrices'
 import type { GameId } from '../shared/games'
 import type { PobCalcs, PobWhatIf, PobUniqueAdvice, PobRuneOptions, PobGemInsights, PobClassInfo, PobConfigSection, PobEditOp, PobEditResult, PobEngineStatus, PobGemInfo, PobItemCompare, PobKpi, PobNodePreview, PobRecommend, PobSummary, PobTreeGeometry } from '../shared/pob'
+import type { RuneData } from '../shared/augments'
 import type { CraftData } from '../shared/craft'
 import type { PlanSet } from '../shared/gemPlan'
 import type { MarketOverview } from '../shared/market'
@@ -38,6 +39,9 @@ const api = {
     leagues: () => ipcRenderer.invoke('trade:leagues'),
     stats: () => ipcRenderer.invoke('trade:stats'),
     static: () => ipcRenderer.invoke('trade:static'),
+    items: () => ipcRenderer.invoke('trade:items'),
+    /** Segundos que faltan para poder buscar otra vez sin pasarse del límite de GGG. */
+    wait: (): Promise<number> => ipcRenderer.invoke('trade:wait'),
     search: (league: string, body: unknown) => ipcRenderer.invoke('trade:search', league, body),
     fetch: (ids: string[], queryId: string) => ipcRenderer.invoke('trade:fetch', ids, queryId),
     exchange: (league: string, body: unknown) => ipcRenderer.invoke('trade:exchange', league, body),
@@ -52,6 +56,7 @@ const api = {
     encode: (xml: string): Promise<string> => ipcRenderer.invoke('pob:encode', xml),
     tree: (xml: string, version: string): Promise<PobTreeGeometry> => ipcRenderer.invoke('pob:tree', xml, version),
     recommend: (xml: string, kpi: PobKpi, guideItems: { slot: string; raw: string }[]): Promise<PobRecommend> => ipcRenderer.invoke('pob:recommend', xml, kpi, guideItems),
+    runeList: (): Promise<RuneData[]> => ipcRenderer.invoke('pob:runeList'),
     craftData: (): Promise<CraftData> => ipcRenderer.invoke('pob:craftData'),
     edit: (xml: string, ops: PobEditOp[]): Promise<PobEditResult> => ipcRenderer.invoke('pob:edit', xml, ops),
     blank: (className: string, ascendancy?: string, level?: number): Promise<PobEditResult> => ipcRenderer.invoke('pob:blank', className, ascendancy, level),

@@ -15,6 +15,21 @@ export interface RegexPreset {
   hotkey?: string
 }
 
+/** Comando de chat con atajo (p. ej. F5 → /hideout). Una tecla = un comando: igual que escribirlo a mano. */
+export interface ChatCommand {
+  id: string
+  /** Nombre que se ve en Ajustes (los de serie se traducen). */
+  label: string
+  /** Lo que se escribe en el chat, p. ej. "/hideout". */
+  command: string
+  hotkey: string
+}
+
+export const DEFAULT_CHAT_COMMANDS: ChatCommand[] = [
+  { id: 'hideout', label: 'Ir al hideout', command: '/hideout', hotkey: 'F5' },
+  { id: 'exit', label: 'Volver a la selección de personaje', command: '/exit', hotkey: '' },
+]
+
 export interface Settings {
   /** Juego elegido. null = todavía no se ha elegido (se pregunta al abrir la app). */
   game: GameId | null
@@ -40,6 +55,8 @@ export interface Settings {
     rewardPrices: string
   }
   regexPresets: RegexPreset[]
+  /** Comandos de chat con atajo (comunes a los dos juegos). */
+  chatCommands: ChatCommand[]
   /** Guía importada por el usuario (formato Exile UI). null = guía incluida. */
   customGuide: RawGuide | null
   leveling: LevelingState
@@ -107,6 +124,7 @@ export const DEFAULT_SETTINGS: Settings = {
     rewardPrices: 'CommandOrControl+Shift+E',
   },
   regexPresets: [],
+  chatCommands: DEFAULT_CHAT_COMMANDS.map((c) => ({ ...c })),
   customGuide: null,
   leveling: initialState(),
   guideOverlay: false,
@@ -139,6 +157,7 @@ export function mergeSettings(saved: Partial<Settings> & Record<string, any> | u
     const taken = Object.entries(s.hotkeys).some(([k, v]) => k !== 'home' && v === 'F2')
     s.hotkeys.home = taken ? '' : 'F2'
   }
+  s.chatCommands = normalizeChatCommands(saved?.chatCommands, s.hotkeys)
   // Migración desde la primera versión (guía por nombres de zona).
   if (!s.leveling || typeof (s.leveling as any).page !== 'number') s.leveling = initialState()
   s.leveling = withSpeedrun(s.leveling)
@@ -161,6 +180,32 @@ export function mergeSettings(saved: Partial<Settings> & Record<string, any> | u
   if (s.hotkeys.guidePrev === 'Alt+F1') s.hotkeys.guidePrev = 'CommandOrControl+F1'
   if (s.hotkeys.guideNext === 'Alt+F2') s.hotkeys.guideNext = 'CommandOrControl+F2'
   return s
+}
+
+/**
+ * Comandos de chat guardados, o los de serie si no hay (versiones anteriores a la 0.2.0).
+ * Los de serie no se quedan con una tecla que ya use otro atajo de la app.
+ */
+export function normalizeChatCommands(saved: unknown, hotkeys: Settings['hotkeys']): ChatCommand[] {
+  if (Array.isArray(saved)) {
+    return saved
+      .filter((c) => c && typeof c.command === 'string')
+      .map((c, i) => ({
+        id: typeof c.id === 'string' && c.id ? c.id : `cmd-${i}`,
+        label: typeof c.label === 'string' ? c.label : '',
+        command: c.command,
+        hotkey: typeof c.hotkey === 'string' ? c.hotkey : '',
+      }))
+  }
+  const taken = new Set(Object.values(hotkeys).filter(Boolean))
+  return DEFAULT_CHAT_COMMANDS.map((c) => ({ ...c, hotkey: c.hotkey && taken.has(c.hotkey) ? '' : c.hotkey }))
+}
+
+/** Texto listo para el chat: una sola línea y con la barra delante ("hideout" → "/hideout"). */
+export function chatLine(command: string): string {
+  const line = command.replace(/[\r\n]+/g, ' ').trim()
+  if (!line) return ''
+  return line.startsWith('/') || line.startsWith('@') || line.startsWith('#') || line.startsWith('%') || line.startsWith('$') ? line : '/' + line
 }
 
 // ---------- Ajustes por juego ----------

@@ -7,13 +7,13 @@ import { loadSettings, saveSettings } from './settingsStore'
 import { setTradeGame, tradeApi } from './tradeApi'
 import { ClientLogWatcher, findClientLog } from './clientLogWatcher'
 import { foregroundIsGame } from './gameWindow'
-import { copyItemUnderCursor, pasteIntoStashSearch } from './gameInput'
+import { copyItemUnderCursor, pasteIntoStashSearch, sendChatCommand } from './gameInput'
 import { guideVariantKey, initialState, migrateGuide, nextVisible, onAreaEntered, onZoneLoaded, prevVisible, type LevelingState } from '../shared/leveling'
 import { completePages, onAway, onBack, onMenuInput, togglePause, type MenuInput, type SplitMode } from '../shared/speedrun'
 import { uIOhook, UiohookKey } from 'uiohook-napi'
 import { flattenGuide, type GuidePage } from '../shared/guide'
 import { DEFAULT_GUIDE } from '../shared/guideData'
-import { switchGame, type PanelId, type Settings } from '../shared/settings'
+import { chatLine, switchGame, type PanelId, type Settings } from '../shared/settings'
 import { gameInfo, GAMES, type GameId } from '../shared/games'
 import { PobService } from './pob/pobService'
 import { encodeBuildCode } from './pob/codes'
@@ -258,6 +258,14 @@ function syncShortcuts() {
   for (const preset of s.regexPresets) {
     bind(preset.hotkey, () => {
       if (gameFocused) pasteIntoStashSearch(preset.regex)
+    })
+  }
+  // Comandos de chat (F5 → /hideout...): solo con el juego delante, para no escribir en otra ventana.
+  for (const cmd of s.chatCommands) {
+    const line = chatLine(cmd.command)
+    if (!line) continue
+    bind(cmd.hotkey, () => {
+      if (gameFocused) sendChatCommand(line)
     })
   }
   setBusyHotkeys(busy)
@@ -563,7 +571,7 @@ function registerIpc() {
     const titleChanged = patch.windowTitle !== undefined && patch.windowTitle !== before.windowTitle
     const s = saveSettings(patch)
     broadcast('settings:changed', s)
-    if (patch.hotkeys || patch.regexPresets) syncShortcuts()
+    if (patch.hotkeys || patch.regexPresets || patch.chatCommands) syncShortcuts()
     if (patch.rewardPricesAuto !== undefined) syncRewardAuto()
     if (pathChanged) startLogWatcher()
     if ((patch.locale && patch.locale !== before.locale) || patch.guideOverlay !== undefined) setTrayMenu()
@@ -690,6 +698,8 @@ function registerIpc() {
 
   ipcMain.handle('trade:leagues', () => tradeApi.leagues())
   ipcMain.handle('trade:stats', () => tradeApi.stats())
+  ipcMain.handle('trade:items', () => tradeApi.items())
+  ipcMain.handle('trade:wait', () => tradeApi.waitSeconds())
   ipcMain.handle('trade:static', () => tradeApi.static())
   ipcMain.handle('trade:search', (_e, league: string, body: unknown) => tradeApi.search(league, body))
   ipcMain.handle('trade:fetch', (_e, ids: string[], queryId: string) => tradeApi.fetch(ids, queryId))
@@ -732,6 +742,7 @@ function registerIpc() {
   ipcMain.handle('pob:recommend', (_e, xml: string, kpi: PobKpi, guideItems: { slot: string; raw: string }[]) => pob.recommend(xml, kpi, guideItems))
   ipcMain.handle('pob:scoreItems', (_e, xml: string, kpi: PobKpi, slot: string, items: string[]) => pob.scoreItems(xml, kpi, slot, items))
   ipcMain.handle('pob:craftData', () => pob.craftData())
+  ipcMain.handle('pob:runeList', () => pob.runeList())
   ipcMain.handle('pob:edit', (_e, xml: string, ops: PobEditOp[]) => pob.edit(xml, ops))
   ipcMain.handle('pob:blank', (_e, className: string, ascendancy?: string, level?: number) => pob.blank(className, ascendancy, level))
   ipcMain.handle('pob:uniqueAdvisor', (_e, xml: string, slot: string) => pob.uniqueAdvisor(xml, slot))

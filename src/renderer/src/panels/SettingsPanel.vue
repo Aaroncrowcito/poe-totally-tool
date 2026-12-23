@@ -2,7 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { game, state, updateSettings } from '../store'
 import { getLeagues } from '../tradeData'
-import { DEFAULT_GUIDE_ANCHOR, FONTS, type FontId, type Settings } from '../../../shared/settings'
+import { DEFAULT_CHAT_COMMANDS, DEFAULT_GUIDE_ANCHOR, FONTS, type ChatCommand, type FontId, type Settings } from '../../../shared/settings'
 import { NO_THEME, themeFor, themesFor } from '../../../shared/themes'
 import { computed } from 'vue'
 import { tr } from '../../../shared/i18n'
@@ -39,14 +39,14 @@ const hotkeyLabels: Record<keyof Settings['hotkeys'], string> = {
   rewardPrices: tr('Precios de la lista de recompensas (Expedición)'),
 }
 
-/** Convierte una pulsación en un acelerador de Electron ("CommandOrControl+Shift+D"). */
-function captureHotkey(key: keyof Settings['hotkeys'], e: KeyboardEvent) {
+/**
+ * Convierte una pulsación en un acelerador de Electron ("CommandOrControl+Shift+D").
+ * "" = quitar el atajo (Retroceso/Supr); null = solo se pulsó un modificador.
+ */
+function acceleratorFrom(e: KeyboardEvent): string | null {
   e.preventDefault()
-  if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return
-  if (e.key === 'Backspace' || e.key === 'Delete') {
-    updateSettings({ hotkeys: { ...state.settings!.hotkeys, [key]: '' } })
-    return
-  }
+  if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return null
+  if (e.key === 'Backspace' || e.key === 'Delete') return ''
   const parts: string[] = []
   if (e.ctrlKey) parts.push('CommandOrControl')
   if (e.altKey) parts.push('Alt')
@@ -55,8 +55,35 @@ function captureHotkey(key: keyof Settings['hotkeys'], e: KeyboardEvent) {
   if (k === ' ') k = 'Space'
   if (k.length === 1) k = k.toUpperCase()
   parts.push(k)
-  updateSettings({ hotkeys: { ...state.settings!.hotkeys, [key]: parts.join('+') } })
   ;(e.target as HTMLInputElement).blur()
+  return parts.join('+')
+}
+
+function captureHotkey(key: keyof Settings['hotkeys'], e: KeyboardEvent) {
+  const accel = acceleratorFrom(e)
+  if (accel !== null) updateSettings({ hotkeys: { ...state.settings!.hotkeys, [key]: accel } })
+}
+
+// ---------- Comandos de chat (F5 → /hideout...) ----------
+const chatCommands = computed(() => state.settings!.chatCommands ?? [])
+const saveCommands = (list: ChatCommand[]) => updateSettings({ chatCommands: list })
+const patchCommand = (id: string, patch: Partial<ChatCommand>) =>
+  saveCommands(chatCommands.value.map((c) => (c.id === id ? { ...c, ...patch } : c)))
+function captureCommandKey(id: string, e: KeyboardEvent) {
+  const accel = acceleratorFrom(e)
+  if (accel !== null) patchCommand(id, { hotkey: accel })
+}
+const addCommand = () => saveCommands([...chatCommands.value, { id: `cmd-${Date.now()}`, label: '', command: '/', hotkey: '' }])
+const removeCommand = (id: string) => saveCommands(chatCommands.value.filter((c) => c.id !== id))
+/** Los de serie que se hayan borrado, para poder volver a añadirlos. */
+const missingDefaults = computed(() => DEFAULT_CHAT_COMMANDS.filter((d) => !chatCommands.value.some((c) => c.id === d.id)))
+const restoreDefault = (d: ChatCommand) => saveCommands([...chatCommands.value, { ...d, hotkey: '' }])
+/** Un atajo repetido entre los de la app y los comandos: solo funcionaría uno. */
+function duplicated(accel: string, self: string): boolean {
+  if (!accel) return false
+  const s = state.settings!
+  const others = [...Object.values(s.hotkeys), ...chatCommands.value.filter((c) => c.id !== self).map((c) => c.hotkey), ...s.regexPresets.map((p) => p.hotkey ?? '')]
+  return others.includes(accel)
 }
 
 const pretty = (a: string) => a.replace('CommandOrControl', 'Ctrl')
@@ -117,6 +144,21 @@ const pretty = (a: string) => a.replace('CommandOrControl', 'Ctrl')
       <span v-if="state.settings!.hotkeys[key] && state.busyHotkeys.includes(state.settings!.hotkeys[key])" class="busy">
         {{ $t('Ocupado por otra app: elige otra tecla') }}
       </span>
+    </div>
+
+    <h3>{{ $t('Comandos de chat') }}</h3>
+    <p class="muted small">{{ $t('Con el juego delante, el atajo escribe el comando en el chat y lo envía, como si lo escribieras tú (por ejemplo F5 para ir al hideout). Un comando por pulsación.') }}</p>
+    <div v-for="c in chatCommands" :key="c.id" class="row hk cmd">
+      <input class="cmd-label" :value="$t(c.label)" :placeholder="$t('Nombre')" @change="patchCommand(c.id, { label: ($event.target as HTMLInputElement).value })" />
+      <input class="cmd-text" :value="c.command" placeholder="/hideout" spellcheck="false" @change="patchCommand(c.id, { command: ($event.target as HTMLInputElement).value })" />
+      <input class="kbd-input" readonly :value="pretty(c.hotkey)" placeholder="—" @keydown="captureCommandKey(c.id, $event)" />
+      <button class="btn sm ghost" :title="$t('Quitar')" @click="removeCommand(c.id)">✕</button>
+      <span v-if="c.hotkey && state.busyHotkeys.includes(c.hotkey)" class="busy">{{ $t('Ocupado por otra app: elige otra tecla') }}</span>
+      <span v-else-if="duplicated(c.hotkey, c.id)" class="busy">{{ $t('Esta tecla ya la usa otro atajo de la app') }}</span>
+    </div>
+    <div class="row" style="gap: 8px; margin-top: 8px">
+      <button class="btn sm" @click="addCommand">{{ $t('+ Añadir comando') }}</button>
+      <button v-for="d in missingDefaults" :key="d.id" class="btn sm ghost" @click="restoreDefault(d)">+ {{ $t(d.label) }}</button>
     </div>
 
     <h3>{{ $t('Precios de recompensas en pantalla') }}</h3>
@@ -195,5 +237,8 @@ const pretty = (a: string) => a.replace('CommandOrControl', 'Ctrl')
 .theme.plain span { background: none; text-align: center; top: 50%; bottom: auto; transform: translateY(-50%); padding: 0; color: var(--muted); }
 .hk { padding: 4px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .kbd-input { width: 200px; text-align: center; font-family: Consolas, monospace; cursor: pointer; }
+.cmd { gap: 8px; }
+.cmd-label { flex: 1; min-width: 140px; }
+.cmd-text { width: 180px; font-family: Consolas, monospace; }
 .kbd-input:focus { border-color: var(--gold); background: var(--bg-3); }
 </style>

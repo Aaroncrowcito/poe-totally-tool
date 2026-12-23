@@ -7,6 +7,7 @@ import bridgeSrc from './bridge.lua?raw'
 import { PobEngine } from './engine'
 import { decodeBuildCode, describeXml, siteDownload } from './codes'
 import type { PobCalcs, PobWhatIf, PobUniqueAdvice, PobRuneOptions, PobGemInsights, PobClassInfo, PobConfigSection, PobEditOp, PobEditResult, PobEngineStatus, PobGemInfo, PobItemCompare, PobKpi, PobNodePreview, PobRecommend, PobSummary, PobTreeGeometry } from '../../shared/pob'
+import type { RuneData } from '../../shared/augments'
 import type { CraftData } from '../../shared/craft'
 import type { PlanSet } from '../../shared/gemPlan'
 import { tr } from '../../shared/i18n'
@@ -198,6 +199,16 @@ export class PobService {
       this.craft.catch(() => (this.craft = null))
     }
     return this.craft
+  }
+
+  private runes: Promise<RuneData[]> | null = null
+  /** Runas y núcleos con lo que dan en cada tipo de objeto (no necesita build). */
+  runeList(): Promise<RuneData[]> {
+    if (!this.runes) {
+      this.runes = this.queue(() => this.raw<RuneData[]>('runeList', {}))
+      this.runes.catch(() => (this.runes = null))
+    }
+    return this.runes
   }
 
   private trees = new Map<string, Promise<PobTreeGeometry>>()

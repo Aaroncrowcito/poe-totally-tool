@@ -1,5 +1,6 @@
-// Entrada de teclado hacia el juego. Solo acciones de cliente (copiar texto,
-// escribir en la búsqueda del stash): nunca acciones que lleguen al servidor.
+// Entrada de teclado hacia el juego. Cada atajo hace una sola acción, como si la hiciera
+// el jugador a mano: copiar el texto de un objeto, escribir en la búsqueda del stash o
+// mandar un comando de chat (p. ej. /hideout). Nunca varias acciones de juego seguidas.
 
 import { clipboard } from 'electron'
 import { uIOhook, UiohookKey } from 'uiohook-napi'
@@ -37,6 +38,29 @@ export async function pasteIntoStashSearch(text: string) {
   uIOhook.keyTap(UiohookKey.A, [UiohookKey.Ctrl])
   uIOhook.keyTap(UiohookKey.V, [UiohookKey.Ctrl])
   await sleep(20)
+  uIOhook.keyTap(UiohookKey.Enter)
+  setTimeout(() => clipboard.writeText(previous), 300)
+}
+
+/** Teclas modificadoras que el usuario puede tener aún pulsadas por el atajo (Ctrl+F5, Shift+F5...). */
+const MODIFIERS = [UiohookKey.Ctrl, UiohookKey.CtrlRight, UiohookKey.Shift, UiohookKey.ShiftRight, UiohookKey.Alt, UiohookKey.AltRight]
+
+/**
+ * Manda una línea al chat del juego (Enter, pegar, Enter), p. ej. "/hideout".
+ * Es un único comando por pulsación, igual que escribirlo a mano.
+ */
+export async function sendChatCommand(line: string) {
+  if (!line) return
+  // Si el atajo lleva Ctrl/Shift/Alt, soltarlos: si no, el Enter sería Ctrl+Enter o Shift+Enter.
+  for (const k of MODIFIERS) uIOhook.keyToggle(k, 'up')
+  const previous = await clipboard.readText()
+  await clipboard.writeText(line)
+  uIOhook.keyTap(UiohookKey.Enter)
+  await sleep(50)
+  // Borrar lo que hubiera a medio escribir en el chat antes de pegar.
+  uIOhook.keyTap(UiohookKey.A, [UiohookKey.Ctrl])
+  uIOhook.keyTap(UiohookKey.V, [UiohookKey.Ctrl])
+  await sleep(30)
   uIOhook.keyTap(UiohookKey.Enter)
   setTimeout(() => clipboard.writeText(previous), 300)
 }

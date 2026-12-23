@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mergeSettings } from '../src/shared/settings'
+import { chatLine, mergeSettings } from '../src/shared/settings'
 
 describe('ajustes', () => {
   it('la guía encima del juego empieza desactivada', () => {
@@ -30,5 +30,25 @@ describe('ajustes', () => {
   it('el overlay empieza a la derecha', () => {
     expect(mergeSettings(undefined).overlayLayout).toBe('side')
     expect(mergeSettings({ overlayLayout: 'center' }).overlayLayout).toBe('center')
+  })
+  it('F5 va al hideout por defecto', () => {
+    const cmds = mergeSettings(undefined).chatCommands
+    expect(cmds.find((c) => c.id === 'hideout')).toMatchObject({ command: '/hideout', hotkey: 'F5' })
+  })
+  it('si F5 ya lo usa otro atajo, el hideout se queda sin tecla', () => {
+    const cmds = mergeSettings({ hotkeys: { leveling: 'F5' } } as never).chatCommands
+    expect(cmds.find((c) => c.id === 'hideout')?.hotkey).toBe('')
+  })
+  it('los comandos guardados se respetan (también si se borraron todos)', () => {
+    const mine = [{ id: 'x', label: 'Kingsmarch', command: '/kingsmarch', hotkey: 'F6' }]
+    expect(mergeSettings({ chatCommands: mine }).chatCommands).toEqual(mine)
+    expect(mergeSettings({ chatCommands: [] }).chatCommands).toEqual([])
+  })
+  it('la línea de chat lleva la barra y una sola línea', () => {
+    expect(chatLine('hideout')).toBe('/hideout')
+    expect(chatLine('  /exit ')).toBe('/exit')
+    expect(chatLine('@amigo hola')).toBe('@amigo hola')
+    expect(chatLine('/hideout\n/exit')).toBe('/hideout /exit')
+    expect(chatLine('   ')).toBe('')
   })
 })

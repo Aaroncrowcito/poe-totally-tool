@@ -3,7 +3,8 @@
 // así no hay que mantener una base de datos propia de mods.
 
 import type { ModSource, ParsedItem, ParsedMod } from './itemParser'
-import { inProperties, pseudos, PROP_GROUP, type PropFilter } from './priceCheck'
+import { inProperties, isTablet, isWaystone, pseudos, PROP_GROUP, USES_ID, type PropFilter, type PropKey } from './priceCheck'
+import type { GameId } from './games'
 import { tr } from './i18n'
 
 export interface TradeStatEntry {
@@ -26,6 +27,51 @@ export interface TradeStaticGroup {
   label: string | null
   entries: TradeStaticEntry[]
 }
+
+/** Lista de objetos de trade (/data/items): bases y únicos con su base. */
+export interface TradeItemGroup {
+  id: string
+  entries: { type: string; name?: string; flags?: { unique?: boolean } }[]
+}
+export interface ItemIndex {
+  /** Bases, de la más larga a la más corta. */
+  bases: string[]
+  /** Base -> nombres de los únicos que la usan. */
+  uniques: Map<string, string[]>
+}
+
+export function buildItemIndex(groups: TradeItemGroup[]): ItemIndex {
+  const bases = new Set<string>()
+  const uniques = new Map<string, string[]>()
+  for (const g of groups) {
+    for (const e of g.entries) {
+      if (!e.name) bases.add(e.type)
+      else if (e.flags?.unique) uniques.set(e.type, [...new Set([...(uniques.get(e.type) ?? []), e.name])])
+    }
+  }
+  return { bases: [...bases].sort((a, b) => b.length - a.length), uniques }
+}
+
+/** Base que hay dentro de un nombre: "Teeming Overseer Tablet" -> "Overseer Tablet". */
+export function resolveBase(name: string, index: ItemIndex): string | undefined {
+  const text = ` ${name} `
+  return index.bases.find((b) => text.includes(` ${b} `))
+}
+
+/** Completa el objeto con los datos de trade: su base real y los mods sin números que el parser no puede distinguir del texto. */
+export function completeItem(item: ParsedItem, items: ItemIndex | null, stats: StatIndex | null): ParsedItem {
+  const out = { ...item, mods: [...item.mods] }
+  if (items && (item.rarity === 'Normal' || item.rarity === 'Magic' || item.unidentified)) {
+    const base = resolveBase(item.baseType, items)
+    if (base) Object.assign(out, { baseType: base, baseKnown: true })
+  }
+  if (stats) for (const m of item.loose ?? []) if (findStat(stats, m, item.itemClass)) out.mods.push(m)
+  return out
+}
+
+/** Únicos que puede ser uno sin identificar. */
+export const possibleUniques = (item: ParsedItem, items: ItemIndex): string[] =>
+  item.rarity === 'Unique' && item.unidentified ? (items.uniques.get(item.baseType) ?? []) : []
 
 /** Índice "plantilla de texto" -> entradas de stat, separado por tipo de origen. */
 export type StatIndex = Map<string, TradeStatEntry[]>
@@ -96,6 +142,8 @@ export interface StatFilterDraft {
   noMin?: boolean
   /** Línea que ya cuenta dentro de un pseudo, del DPS o de las defensas. */
   foldedInto?: string
+  /** Se ha quitado solo para encontrar más anuncios. */
+  dropped?: boolean
   /**
    * "reduced" buscado como "increased" en negativo: el límite va en max (-22 = "al menos 22 % reduced").
    * value y tierMin siguen en positivo, como en el objeto.
@@ -158,8 +206,9 @@ export function draftStatFilters(
       value: p.total,
       tierMin,
       // Se activa si alguna de sus líneas no viene de la base (implícitos).
-      enabled: p.parts.some((x) => searched(x.mod)),
-      min: p.noMin ? undefined : defaultMin(p.total),
+      enabled: p.id === USES_ID || p.parts.some((x) => searched(x.mod)),
+      // Los usos de una tablilla cuentan enteros.
+      min: p.noMin ? undefined : p.id === USES_ID ? p.total : defaultMin(p.total),
     }
   })
 
@@ -194,7 +243,15 @@ export function draftStatFilters(
   })
   // Únicos: se busca por su nombre y los mods salen sin marcar (todos los del mismo único los tienen,
   // con otros valores): marcados por defecto dejaban fuera casi todos los anuncios. Se pueden marcar a mano.
-  if (item.rarity === 'Unique') for (const r of [...pseudoRows, ...modRows]) r.enabled = false
+  // La excepción son los mods que cada copia trae distintos (afinidades, pasivas asignadas…): ahí está el precio.
+  if (item.rarity === 'Unique') {
+    for (const r of [...pseudoRows, ...modRows]) {
+      const option = !!r.stat?.id.includes('|') && ['explicit', 'fractured', 'desecrated'].includes(r.mod?.source ?? '')
+      r.enabled = option || (r.stat?.id === USES_ID && isTablet(item))
+    }
+  }
+  // Las waystones valen por su rareza, tamaño de grupos…, no por sus mods de peligro.
+  if (isWaystone(item)) for (const r of [...pseudoRows, ...modRows]) r.enabled = false
   return [...pseudoRows, ...modRows]
 }
 
@@ -210,7 +267,7 @@ export function applyPreset(f: StatFilterDraft, preset: Preset) {
     return
   }
   f.max = undefined
-  if (preset === 'reset') f.min = defaultMin(f.value)
+  if (preset === 'reset') f.min = f.stat?.id === USES_ID ? f.value : defaultMin(f.value)
   else if (preset === 'exact') f.min = f.value >= 0 ? Math.floor(f.value) : Math.ceil(f.value)
   else f.min = f.tierMin != null ? Math.floor(f.tierMin) : defaultMin(f.value)
 }
@@ -239,8 +296,22 @@ export const CATEGORY_BY_CLASS: Record<string, string> = {
   'Two Hand Maces': 'weapon.twomace',
   Spears: 'weapon.spear',
   Flails: 'weapon.flail',
+  'One Hand Axes': 'weapon.oneaxe',
+  'Two Hand Axes': 'weapon.twoaxe',
+  'One Hand Swords': 'weapon.onesword',
+  'Two Hand Swords': 'weapon.twosword',
+  Claws: 'weapon.claw',
+  Daggers: 'weapon.dagger',
+  Talismans: 'weapon.talisman',
   Jewels: 'jewel',
   Waystones: 'map.waystone',
+  Tablet: 'map.tablet',
+  Tablets: 'map.tablet',
+  'Precursor Tablets': 'map.tablet',
+  Charms: 'flask.charm',
+  'Life Flasks': 'flask.life',
+  'Mana Flasks': 'flask.mana',
+  Relics: 'sanctum.relic',
 }
 
 /** Qué anuncios se miran. "securable" = compra instantánea (como el mercado del juego). */
@@ -255,6 +326,7 @@ export const LISTING_STATUS: { id: ListingStatus; label: string }[] = [
 /** Filtros sí/no de trade: corrupto, fracturado… */
 export type TriState = 'any' | 'true' | 'false'
 export const MISC_FLAGS: { id: string; label: string }[] = [
+  { id: 'identified', label: tr('Identificado') },
   { id: 'corrupted', label: tr('Corrupto') },
   { id: 'fractured_item', label: tr('Fracturado') },
   { id: 'desecrated', label: tr('Profanado') },
@@ -270,11 +342,37 @@ export function defaultMisc(item: ParsedItem): Record<string, TriState> {
   if (item.rarity !== 'Currency' && item.rarity !== 'Gem') {
     misc.corrupted = item.corrupted ? 'true' : 'false'
     misc.mirrored = item.mirrored ? 'true' : 'false'
+    if (item.unidentified) misc.identified = 'false'
+    else if (item.rarity === 'Unique') misc.identified = 'true'
   }
   return misc
 }
 
+/** Rareza que se busca. Hay objetos que valen por ser normales o mágicos, así que por defecto es la del tuyo. */
+export type RarityFilter = 'any' | 'normal' | 'magic' | 'rare' | 'nonunique' | 'unique'
+export const RARITY_FILTERS: { id: RarityFilter; label: string }[] = [
+  { id: 'any', label: tr('Cualquier rareza') },
+  { id: 'normal', label: tr('Normal') },
+  { id: 'magic', label: tr('Mágico') },
+  { id: 'rare', label: tr('Raro') },
+  { id: 'nonunique', label: tr('No único') },
+  { id: 'unique', label: tr('Único') },
+]
+export function defaultRarity(item: ParsedItem): RarityFilter {
+  const r = item.rarity.toLowerCase()
+  return r === 'normal' || r === 'magic' || r === 'rare' || r === 'unique' ? r : 'any'
+}
+
+/** En PoE1 varios filtros están en otro grupo (y los engarces de runas no existen). */
+const POE1_GROUP: Partial<Record<PropKey, string>> = {
+  ilvl: 'misc_filters', quality: 'misc_filters', unidentified_tier: 'misc_filters',
+  dps: 'weapon_filters', pdps: 'weapon_filters', edps: 'weapon_filters',
+  ar: 'armour_filters', ev: 'armour_filters', es: 'armour_filters', ward: 'armour_filters',
+}
+
 export interface TradeQueryOptions {
+  rarity?: RarityFilter
+  game?: GameId
   status: ListingStatus
   useBaseType: boolean
   misc?: Record<string, TriState>
@@ -295,7 +393,7 @@ export function buildTradeQuery(
   if (item.rarity === 'Unique' && item.name && item.name !== item.baseType) {
     query.name = item.name
     query.type = item.baseType
-  } else if (opts.useBaseType && item.baseType && item.rarity !== 'Magic') {
+  } else if (opts.useBaseType && item.baseType && (item.rarity !== 'Magic' || item.baseKnown)) {
     query.type = item.baseType
   }
 
@@ -303,10 +401,13 @@ export function buildTradeQuery(
   if (category && !query.type) {
     query.filters.type_filters = { filters: { category: { option: category } } }
   }
-  if (item.rarity === 'Unique') {
+  const rarity = opts.rarity ?? defaultRarity(item)
+  if (rarity !== 'any') {
     query.filters.type_filters ??= { filters: {} }
-    query.filters.type_filters.filters.rarity = { option: 'unique' }
+    query.filters.type_filters.filters.rarity = { option: rarity }
   }
+  // Un anuncio por vendedor: así diez iguales del mismo no llenan la lista.
+  query.filters.trade_filters = { filters: { collapse: { option: 'true' } } }
 
   const misc: Record<string, unknown> = {}
   for (const [id, v] of Object.entries(opts.misc ?? {})) if (v !== 'any') misc[id] = { option: v }
@@ -316,13 +417,15 @@ export function buildTradeQuery(
   // Propiedades: nivel y calidad van en type_filters; DPS, defensas y engarces en equipment_filters.
   for (const p of opts.props ?? []) {
     if (!p.enabled || (p.min == null && p.max == null)) continue
-    const group = PROP_GROUP[p.key]
+    const group = opts.game === 'poe1' ? POE1_GROUP[p.key] : PROP_GROUP[p.key]
+    if (!group) continue
     query.filters[group] ??= { filters: {} }
     query.filters[group].filters[p.key] = { ...(p.min != null ? { min: p.min } : {}), ...(p.max != null ? { max: p.max } : {}) }
   }
 
   if (item.waystoneTier) {
-    query.filters.map_filters = { filters: { map_tier: { min: item.waystoneTier, max: item.waystoneTier } } }
+    query.filters.map_filters ??= { filters: {} }
+    query.filters.map_filters.filters.map_tier = { min: item.waystoneTier, max: item.waystoneTier }
   }
 
   for (const f of filters) {

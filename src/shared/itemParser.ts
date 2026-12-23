@@ -30,6 +30,8 @@ export interface ParsedMod {
   affixName?: string
   /** Las líneas de un mismo mod (bajo la misma cabecera { }) comparten número. */
   header?: number
+  /** Etiquetas de la cabecera de Ctrl+Alt+C ("Elemental, Fire, Resistance"), en minúsculas. */
+  tags?: string[]
 }
 
 export interface ParsedItem {
@@ -37,6 +39,8 @@ export interface ParsedItem {
   rarity: Rarity
   name: string
   baseType: string
+  /** La base se ha comprobado con la lista de trade (en los mágicos el nombre lleva los afijos). */
+  baseKnown?: boolean
   itemLevel?: number
   quality?: number
   stackSize?: number
@@ -44,12 +48,16 @@ export interface ParsedItem {
   gemLevel?: number
   corrupted: boolean
   unidentified: boolean
+  /** Tier de los objetos sin identificar, si el juego lo pone. */
+  unidentifiedTier?: number
   mirrored: boolean
   sockets?: number
   /** Daño de las armas (mín.-máx. de cada línea) y ataques por segundo. */
   damage?: { physical?: [number, number]; elemental: [number, number][]; chaos?: [number, number] }
   aps?: number
   mods: ParsedMod[]
+  /** Líneas sin números ni cabecera: pueden ser mods ("Grants … Affinity") o texto descriptivo. */
+  loose?: ParsedMod[]
   /** Propiedades defensivas/ofensivas: "Armour" -> 500 */
   properties: Record<string, number>
   raw: string
@@ -142,7 +150,7 @@ export function parseItem(rawText: string): ParsedItem {
     item.baseType = nameLines[0] ?? ''
   }
 
-  let pendingAffix: { affix?: 'prefix' | 'suffix'; tier?: number; name?: string; idx: number } | null = null
+  let pendingAffix: { affix?: 'prefix' | 'suffix'; tier?: number; name?: string; tags?: string[]; idx: number } | null = null
   let headers = 0
 
   for (const section of sections.slice(1)) {
@@ -155,7 +163,8 @@ export function parseItem(rawText: string): ParsedItem {
         const affix = /Prefix/i.test(line) ? 'prefix' : /Suffix/i.test(line) ? 'suffix' : undefined
         const tierMatch = /(?:Tier|Rank):\s*(\d+)/i.exec(line)
         const nameMatch = /"([^"]+)"/.exec(line)
-        pendingAffix = { affix, tier: tierMatch ? Number(tierMatch[1]) : undefined, name: nameMatch?.[1], idx: ++headers }
+        const tags = /[—–]\s*([^}]*?)\s*(?:[—–][^}]*)?\}/.exec(line)?.[1].split(',').map((t) => t.trim().toLowerCase()).filter(Boolean)
+        pendingAffix = { affix, tier: tierMatch ? Number(tierMatch[1]) : undefined, name: nameMatch?.[1], tags, idx: ++headers }
         sectionHasMods = true
         continue
       }
@@ -221,7 +230,12 @@ export function parseItem(rawText: string): ParsedItem {
       }
 
       if (line === 'Corrupted') { item.corrupted = true; continue }
-      if (line === 'Unidentified') { item.unidentified = true; continue }
+      if (/^Unidentified\b/.test(line)) {
+        item.unidentified = true
+        const tier = /Tier:?\s*(\d+)/i.exec(line)
+        if (tier) item.unidentifiedTier = Number(tier[1])
+        continue
+      }
       if (line === 'Mirrored') { item.mirrored = true; continue }
 
       // Línea de modificador.
@@ -238,6 +252,7 @@ export function parseItem(rawText: string): ParsedItem {
         mod.tier = pendingAffix.tier
         mod.affixName = pendingAffix.name
         mod.header = pendingAffix.idx
+        if (pendingAffix.tags?.length) mod.tags = pendingAffix.tags
       }
       sectionMods.push(mod)
     }
@@ -249,8 +264,14 @@ export function parseItem(rawText: string): ParsedItem {
       sectionMods.some((m) => m.values.length > 0 || m.source !== 'explicit')
     if (looksLikeMods && item.rarity !== 'Currency' && item.rarity !== 'Gem') {
       item.mods.push(...sectionMods)
+    } else if (sectionMods.length && item.rarity !== 'Currency' && item.rarity !== 'Gem') {
+      item.loose = [...(item.loose ?? []), ...sectionMods]
     }
     pendingAffix = null
+  }
+  if (item.waystoneTier == null && /^Waystones?$/.test(item.itemClass)) {
+    const tier = /\(Tier (\d+)\)/.exec(item.baseType)
+    if (tier) item.waystoneTier = Number(tier[1])
   }
 
   return item

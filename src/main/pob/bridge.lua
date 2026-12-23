@@ -668,6 +668,22 @@ local function modEntry(id, m, desecrated)
 		lines = lines, wk = m.weightKey or {}, wv = m.weightVal or {}, tags = m.modTags or {}, des = desecrated or nil }
 end
 
+-- Runas y núcleos con sus líneas por tipo de objeto (para el price check).
+function api.runeList()
+	local out = {}
+	for name, rune in pairs(data.itemMods.Runes or {}) do
+		local types, kind = {}, nil
+		for t, m in pairs(rune) do
+			local lines = {}
+			for i = 1, #m do lines[i] = m[i] end
+			if #lines > 0 then types[t] = lines end
+			kind = kind or m.type
+		end
+		if next(types) then out[#out + 1] = { name = name, kind = kind, types = types } end
+	end
+	return out
+end
+
 function api.craftData(args)
 	local mods = {}
 	for id, m in pairs(data.itemMods.Item) do

@@ -1,21 +1,30 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
 import { api, game } from '../store'
-import { currentLeague, getStatIndex, getStatic } from '../tradeData'
+import { currentLeague, getItemIndex, getStatIndex, getStatic } from '../tradeData'
+import { clearHistory, history, refreshHistory, remember } from '../priceHistory'
+import { canSocketRunes, canUseCatalyst, catalystRows, runeRows, type RuneData } from '../../../shared/augments'
+import { autoSearch } from '../../../shared/priceSearch'
 import { savedAccount } from '../economy'
 import { parseItem, type ParsedItem } from '../../../shared/itemParser'
 import {
   applyPreset,
   buildTradeQuery,
+  completeItem,
   defaultMisc,
+  defaultRarity,
   draftStatFilters,
   findStaticId,
   LISTING_STATUS,
   MISC_FLAGS,
+  possibleUniques,
+  RARITY_FILTERS,
   summariseExchange,
   type ExchangeOffer,
   type ListingStatus,
   type Preset,
+  type RarityFilter,
+  type StatIndex,
   type StatFilterDraft,
   type TriState,
 } from '../../../shared/trade'
@@ -23,6 +32,7 @@ import {
   compareWith,
   defaultPropMin,
   draftPropFilters,
+  listingAsItem,
   priceListings,
   suggestedPrice,
   type PricedListing,
@@ -42,16 +52,25 @@ const misc = ref<Record<string, TriState>>({})
 const opts = ref({
   status: (localStorage.getItem(STATUS_KEY) as ListingStatus) || 'securable',
   useBaseType: true,
+  rarity: 'any' as RarityFilter,
 })
 watch(() => opts.value.status, (v) => localStorage.setItem(STATUS_KEY, v))
 const error = ref<string | null>(null)
 const loading = ref(false)
 const league = ref('')
 
-const listings = ref<PricedListing[]>([])
+/** Segundos que GGG pide esperar. */
+const cooldown = ref(0)
+/** Lo que ha hecho sola la primera búsqueda. */
+const notes = ref<{ variable: string[]; dropped: string[] }>({ variable: [], dropped: [] })
+const uniques = ref<{ name: string; ex?: number }[]>([])
+
+const raw = shallowRef<any[]>([])
+const ids = ref<string[]>([])
 const total = ref(0)
 const queryId = ref<string | null>(null)
 const prices = shallowRef<Record<string, number>>({})
+const listings = computed(() => priceListings(raw.value, savedAccount(), prices.value))
 const divine = computed(() => prices.value['Divine Orb'] ?? 0)
 
 const exchangeOffers = ref<ExchangeOffer[]>([])
@@ -61,45 +80,89 @@ const isExchange = computed(
   () => !!item.value && (item.value.rarity === 'Currency' || (!!item.value.stackSize && item.value.mods.length === 0)),
 )
 
+/** Cada objeto o búsqueda nueva invalida lo que estuviera en camino. */
+let seq = 0
+
 async function load(text: string) {
+  const my = ++seq
   error.value = null
-  listings.value = []
+  cooldown.value = 0
+  raw.value = []
   exchangeOffers.value = []
   queryId.value = null
   pinned.value = null
   hover.value = null
+  notes.value = { variable: [], dropped: [] }
+  uniques.value = []
+  runes.value = null
+  augError.value = ''
+  loading.value = true
   try {
     item.value = parseItem(text)
   } catch (e: any) {
     item.value = null
+    loading.value = false
     error.value = e.message
     return
   }
-  try {
+  await run(my, async () => {
     league.value = await currentLeague()
-    if (!isExchange.value) {
-      const index = await getStatIndex()
-      filters.value = draftStatFilters(item.value, index)
-      propFilters.value = draftPropFilters(item.value)
-      misc.value = defaultMisc(item.value)
-    }
-    await search()
-  } catch (e: any) {
-    error.value = e.message ?? String(e)
-  }
+    if (isExchange.value) return searchExchange(my)
+    const [stats, items] = await Promise.all([getStatIndex(), getItemIndex().catch(() => null)])
+    if (my !== seq) return
+    item.value = completeItem(parseItem(text), items, stats)
+    resetFilters(stats)
+    if (items) void loadUniques(my, possibleUniques(item.value, items))
+    await firstSearch(my)
+  })
 }
 
+function resetFilters(stats: StatIndex) {
+  filters.value = draftStatFilters(item.value!, stats)
+  propFilters.value = draftPropFilters(item.value!)
+  misc.value = defaultMisc(item.value!)
+  opts.value.rarity = defaultRarity(item.value!)
+  opts.value.useBaseType = true
+  notes.value = { variable: [], dropped: [] }
+}
+
+/** Botón Buscar: respeta los filtros que hay puestos, sin tocar ninguno. */
 async function search() {
   if (!item.value) return
+  const my = ++seq
+  notes.value = { variable: [], dropped: [] }
+  await run(my, () => (isExchange.value ? searchExchange(my) : searchItems(my)))
+}
+
+/** Lanza una búsqueda; si GGG pide esperar, cuenta atrás y la repite sola. */
+async function run(my: number, task: () => Promise<unknown>) {
   loading.value = true
   error.value = null
+  cooldown.value = 0
+  const poll = setInterval(async () => {
+    const s = await api.trade.wait()
+    if (my === seq && loading.value) cooldown.value = s
+  }, 1000)
   try {
-    if (isExchange.value) await searchExchange()
-    else await searchItems()
+    await task()
   } catch (e: any) {
+    if (my !== seq) return
+    const wait = await api.trade.wait().catch(() => 0)
+    if (/\b429\b|GGG/.test(String(e?.message ?? e)) && wait > 0) {
+      clearInterval(poll)
+      for (cooldown.value = wait; cooldown.value > 0; cooldown.value--) {
+        await new Promise((r) => setTimeout(r, 1000))
+        if (my !== seq) return
+      }
+      return run(my, task)
+    }
     error.value = String(e.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
   } finally {
-    loading.value = false
+    clearInterval(poll)
+    if (my === seq) {
+      loading.value = false
+      cooldown.value = 0
+    }
   }
 }
 
@@ -112,19 +175,111 @@ async function loadPrices() {
   }
 }
 
-async function searchItems() {
-  const body = buildTradeQuery(item.value!, filters.value, { ...opts.value, misc: misc.value, props: propFilters.value })
-  const [res] = await Promise.all([api.trade.search(league.value, body), loadPrices()])
-  queryId.value = res.id
-  total.value = res.total
-  pinned.value = null
-  hover.value = null
-  listings.value = res.result.length
-    ? priceListings((await api.trade.fetch(res.result.slice(0, 10), res.id)).result, savedAccount(), prices.value)
-    : []
+const PAGE = 20
+const askTrade = () =>
+  api.trade.search(league.value, buildTradeQuery(item.value!, filters.value, { ...opts.value, game: game.value.id, misc: misc.value, props: propFilters.value }))
+
+/** Anuncios de una búsqueda, de 10 en 10 (lo máximo que da la API por petición). */
+async function fetchPage(res: { id: string; result: string[] }, from = 0): Promise<any[]> {
+  const out: any[] = []
+  for (let i = from; i < Math.min(res.result.length, from + PAGE); i += 10) {
+    out.push(...(await api.trade.fetch(res.result.slice(i, Math.min(i + 10, from + PAGE)), res.id)).result)
+  }
+  return out
 }
 
-async function searchExchange() {
+function showResults(my: number, res: { id: string; total: number; result: string[] }, list: any[]) {
+  if (my !== seq) return
+  queryId.value = res.id
+  total.value = res.total
+  ids.value = res.result
+  pinned.value = null
+  hover.value = null
+  raw.value = list
+  if (item.value) remember({ text: item.value.raw, name: item.value.name, rarity: item.value.rarity, ex: suggestion.value?.ex, at: Date.now(), league: league.value })
+}
+
+/** Primera búsqueda: marca los mods que varían en los únicos y afloja si salen pocos. */
+async function firstSearch(my: number) {
+  const prices = loadPrices()
+  const r = await autoSearch({ item: item.value!, filters: filters.value, props: propFilters.value, search: askTrade, fetch: fetchPage, parse: listingAsItem })
+  await prices
+  if (my !== seq) return
+  // Si se repite tras una espera, los filtros quitados antes siguen contando.
+  const before = [...filters.value, ...propFilters.value].filter((f) => f.dropped && !f.enabled).map((f) => f.label)
+  notes.value = { variable: r.variable, dropped: [...new Set([...before, ...r.dropped])] }
+  showResults(my, r.res, r.raw)
+}
+
+async function searchItems(my: number) {
+  const [res] = await Promise.all([askTrade(), loadPrices()])
+  showResults(my, res, await fetchPage(res))
+}
+
+/** Siguientes anuncios de la misma búsqueda. */
+async function more() {
+  if (!queryId.value) return
+  const my = ++seq
+  await run(my, async () => {
+    const next = await fetchPage({ id: queryId.value!, result: ids.value }, raw.value.length)
+    if (my === seq) raw.value = [...raw.value, ...next]
+  })
+}
+
+/** Únicos que puede ser uno sin identificar, con su precio en poe.ninja. */
+async function loadUniques(my: number, names: string[]) {
+  uniques.value = names.map((name) => ({ name }))
+  if (!names.length) return
+  const type = uniqueMarket(item.value!.itemClass)
+  if (!type) return
+  try {
+    const d = await api.market(league.value, type)
+    if (my !== seq) return
+    uniques.value = names
+      .map((name) => {
+        const rows = d.rows.filter((r) => r.name === name && r.value > 0 && !r.corrupted)
+        return { name, ex: rows.length ? Math.min(...rows.map((r) => r.value)) * d.rates.exalted : undefined }
+      })
+      .sort((a, b) => (b.ex ?? 0) - (a.ex ?? 0))
+  } catch {
+    // Sin poe.ninja se enseñan los nombres sin precio.
+  }
+}
+function uniqueMarket(cls: string): string | undefined {
+  if (/Charms/.test(cls)) return 'UniqueCharms'
+  if (/Flasks/.test(cls)) return 'UniqueFlasks'
+  if (/Jewels/.test(cls)) return 'UniqueJewels'
+  if (/Relics/.test(cls)) return 'UniqueRelics'
+  if (/Tablet/.test(cls)) return 'UniqueTablets'
+  if (/Rings|Amulets|Belts/.test(cls)) return 'UniqueAccessories'
+  if (/Armours|Helmets|Gloves|Boots|Shields|Bucklers|Foci|Quivers/.test(cls)) return 'UniqueArmours'
+  return /Bows|Wands|taves|Sceptres|Maces|Spears|Flails|Axes|Swords|Claws|Daggers|Talismans/.test(cls) ? 'UniqueWeapons' : undefined
+}
+
+// ---------- Runas y catalizadores ----------
+
+const runes = shallowRef<RuneData[] | null>(null)
+const augLoading = ref(false)
+const augError = ref('')
+const allRunes = ref(false)
+const showRunes = computed(() => game.value.id === 'poe2' && !!item.value && canSocketRunes(item.value))
+const catalysts = computed(() => (game.value.id === 'poe2' && item.value && canUseCatalyst(item.value) ? catalystRows(item.value, prices.value) : []))
+const runeList = computed(() => (item.value && runes.value ? runeRows(item.value, runes.value, prices.value) : []))
+const runesShown = computed(() => (allRunes.value ? runeList.value : runeList.value.slice(0, 12)))
+async function openRunes(e: Event) {
+  if (!(e.target as HTMLDetailsElement).open || runes.value || augLoading.value) return
+  augLoading.value = true
+  augError.value = ''
+  try {
+    runes.value = await api.pob.runeList()
+  } catch (err: any) {
+    augError.value = String(err.message ?? err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
+  } finally {
+    augLoading.value = false
+  }
+}
+
+async function searchExchange(my: number) {
   const groups = await getStatic()
   const want = findStaticId(groups, item.value!.baseType || item.value!.name)
   if (!want) throw new Error(tr('No encuentro "{v}" en el mercado de intercambio.', { v: item.value!.name }))
@@ -135,6 +290,7 @@ async function searchExchange() {
     sort: { have: 'asc' },
     engine: 'new',
   })
+  if (my !== seq) return
   queryId.value = res.id
   total.value = res.total
   exchangeOffers.value = summariseExchange(res.result).slice(0, 12)
@@ -148,12 +304,20 @@ function openWeb() {
 
 // ---------- Filtros ----------
 
+/** Vuelve a la pantalla de pegar un objeto y corta lo que se estuviera buscando. */
+function reset() {
+  seq++
+  item.value = null
+  manualText.value = ''
+  loading.value = false
+  cooldown.value = 0
+  error.value = null
+}
+
 async function preset(p: Preset) {
   if (p === 'reset') {
     if (!item.value) return
-    filters.value = draftStatFilters(item.value, await getStatIndex())
-    propFilters.value = draftPropFilters(item.value)
-    misc.value = defaultMisc(item.value)
+    resetFilters(await getStatIndex())
     return
   }
   for (const f of filters.value) applyPreset(f, p)
@@ -179,7 +343,13 @@ const miscActive = computed(() => Object.values(misc.value).filter((v) => v !== 
 
 // ---------- Resultados ----------
 
-const suggestion = computed(() => suggestedPrice(listings.value))
+const suggestion = computed(() => suggestedPrice(listings.value, notes.value.dropped.length))
+const CONFIDENCE = {
+  high: tr('Confianza alta'),
+  medium: tr('Confianza media'),
+  low: tr('Confianza baja'),
+}
+const linkName = computed(() => (item.value?.rarity === 'Unique' && !item.value.unidentified ? item.value.name : (item.value?.baseType ?? '')))
 
 /** Junta los anuncios que caen casi en el mismo sitio (mismo precio): una marca con cuántos son. */
 function groupTicks(ts: { l: PricedListing; left: number }[]) {
@@ -270,7 +440,10 @@ const fmt = (n: number) => (n >= 10 ? n.toFixed(0) : n >= 1 ? n.toFixed(2).repla
 watch(
   () => props.openCount,
   () => {
+    refreshHistory()
     if (props.payload?.error) {
+      seq++
+      loading.value = false
       error.value = props.payload.error
       item.value = null
     }
@@ -292,6 +465,17 @@ watch(
       <div class="row" style="margin-top: 8px">
         <button class="btn primary" :disabled="!manualText.trim()" @click="load(manualText)">{{ $t('Analizar') }}</button>
       </div>
+      <template v-if="history.length">
+        <div class="row between" style="margin-top: 14px">
+          <h3 style="margin: 0">{{ $t('Últimos precios') }}</h3>
+          <button class="btn sm ghost" @click="clearHistory">{{ $t('Borrar lista') }}</button>
+        </div>
+        <button v-for="h in history" :key="h.at" class="past" @click="load(h.text)">
+          <span :class="['grow', `rarity-${h.rarity}`]">{{ $gn(h.name) }}</span>
+          <b v-if="h.ex">{{ fmtValue(h.ex) }}</b>
+          <span class="muted small">{{ ago(new Date(h.at).toISOString()) }}</span>
+        </button>
+      </template>
     </div>
 
     <p v-if="error" class="error">{{ error }}</p>
@@ -311,9 +495,13 @@ watch(
         <div class="row small muted" style="margin-top: 6px">
           <span>{{ $t('Liga: {league}', { league }) }}</span>
           <span class="grow"></span>
-          <button class="btn sm ghost" @click="item = null; manualText = ''">{{ $t('Otro objeto') }}</button>
+          <button v-if="linkName" class="btn sm ghost" @click="api.openExternal(game.links.db(linkName))">{{ game.links.dbName }} ↗</button>
+          <button v-if="linkName" class="btn sm ghost" @click="api.openExternal(game.links.wiki(linkName))">Wiki ↗</button>
+          <button class="btn sm ghost" @click="reset">{{ $t('Otro objeto') }}</button>
         </div>
       </div>
+
+      <p v-if="cooldown > 0" class="small few">{{ $t('GGG limita las búsquedas: sigo sola en {s} s.', { s: cooldown }) }}</p>
 
       <!-- Moneda y objetos apilables: mercado de intercambio -->
       <template v-if="isExchange">
@@ -339,6 +527,14 @@ watch(
 
       <!-- Objetos con mods: búsqueda normal -->
       <template v-else>
+        <div v-if="uniques.length" class="card" style="margin-top: 10px">
+          <span class="muted small">{{ $t('Sin identificar puede ser:') }}</span>
+          <div v-for="u in uniques" :key="u.name" class="row small">
+            <span class="grow rarity-Unique">{{ $gn(u.name) }}</span>
+            <span v-if="u.ex">{{ $t('{v} en poe.ninja', { v: fmtValue(u.ex) }) }}</span>
+          </div>
+        </div>
+
         <div class="row between" style="margin-top: 12px">
           <h3 style="margin: 0">{{ $t('Filtros') }}</h3>
           <div class="row presets">
@@ -349,11 +545,20 @@ watch(
         </div>
         <p class="muted small hint">{{ $t('Mínimo al 90 % de tu objeto y sin máximo (un máximo escondería objetos mejores). Deja un campo vacío para no limitarlo.') }}</p>
 
+        <div class="row wrap small" style="margin: 6px 0">
+          <label class="row">{{ $t('Rareza') }}
+            <select v-model="opts.rarity" style="width: auto">
+              <option v-for="r in RARITY_FILTERS" :key="r.id" :value="r.id">{{ r.label }}</option>
+            </select>
+          </label>
+          <label class="row"><input v-model="opts.useBaseType" type="checkbox" /> {{ $t('Misma base') }}</label>
+        </div>
+
         <template v-if="propFilters.length">
           <div class="group-title">{{ $t('Propiedades') }}</div>
           <div v-for="p in propFilters" :key="p.key" class="filter prop">
             <input v-model="p.enabled" type="checkbox" />
-            <span class="grow txt">{{ p.label }} <span class="muted">{{ show(p.value) }}</span></span>
+            <span class="grow txt pick" @click="p.enabled = !p.enabled">{{ p.label }} <span class="muted">{{ show(p.value) }}</span><span v-if="p.dropped && !p.enabled" class="small few"> {{ $t('· quitado para encontrar más') }}</span></span>
             <input :value="p.min" class="num" type="number" :placeholder="$t('mín')" :title="$t('Mínimo')" @input="p.min = num(($event.target as HTMLInputElement).value)" />
             <input :value="p.max" class="num" type="number" :placeholder="$t('máx')" :title="$t('Máximo')" @input="p.max = num(($event.target as HTMLInputElement).value)" />
           </div>
@@ -363,11 +568,12 @@ watch(
           <div class="group-title">{{ g.title }} <span v-if="g.hint" class="muted">· {{ g.hint }}</span></div>
           <div v-for="f in g.list" :key="filters.indexOf(f)" :class="['filter', { off: !f.stat, folded: f.foldedInto, pseudo: f.pseudo }]">
             <input v-model="f.enabled" type="checkbox" :disabled="!f.stat" />
-            <span class="grow txt">
+            <span :class="['grow', 'txt', { pick: f.stat }]" @click="f.stat && (f.enabled = !f.enabled)">
               {{ f.mod ? $gm(f.label) : f.label }}
               <span v-if="f.mod && f.mod.source !== 'explicit'" class="badge">{{ f.mod.source }}</span>
               <span v-if="f.mod?.affix" :class="['badge', 'affix', f.mod.affix]">{{ f.mod.affix === 'prefix' ? $t('Prefijo') : $t('Sufijo') }}</span>
               <span v-if="f.mod?.tier" class="badge">T{{ f.mod.tier }}</span>
+              <span v-if="f.dropped && !f.enabled" class="small few"> {{ $t('· quitado para encontrar más') }}</span>
               <span v-if="f.foldedInto" class="muted small"> {{ $t('· ya cuenta en {foldedInto}', { foldedInto: f.foldedInto }) }}</span>
               <span v-if="f.invert" class="muted small" :title="$t('Trade guarda esta línea como su contraria en negativo')"> {{ $t('· en trade va en negativo: máx {max} = al menos {v}', { max: f.max, v: f.max != null ? -f.max : '' }) }}</span>
               <span v-if="!f.stat" class="muted small"> {{ $t('(no encontrado en trade)') }}</span>
@@ -401,7 +607,6 @@ watch(
               <option v-for="s in LISTING_STATUS" :key="s.id" :value="s.id">{{ s.label }}</option>
             </select>
           </label>
-          <label class="row"><input v-model="opts.useBaseType" type="checkbox" /> {{ $t('Misma base') }}</label>
         </div>
         <p v-if="opts.status === 'any'" class="muted small warn">{{ $t('Con "Todos" salen anuncios viejos de pestaña que a menudo ya se vendieron: el más barato puede no existir.') }}</p>
         <div class="row" style="margin-top: 10px">
@@ -411,12 +616,18 @@ watch(
           <span v-if="queryId" class="muted small">{{ $t('{total} resultados', { total }) }}</span>
         </div>
 
+        <p v-if="notes.variable.length" class="small muted">{{ $t('Este único no siempre trae los mismos mods: busco con {mods}.', { mods: notes.variable.map((m) => $gm(m)).join(', ') }) }}</p>
+        <p v-if="notes.dropped.length" class="small few">{{ $t('Había muy pocos iguales y he quitado: {mods}. Con todo, el tuyo puede valer más.', { mods: notes.dropped.map((m) => $gm(m)).join(', ') }) }}</p>
+
         <div v-if="suggestion" class="card suggest">
           <div class="row">
             <span class="muted">{{ $t('Precio sugerido') }}</span>
             <b class="big">{{ fmtValue(suggestion.ex) }}</b>
             <span v-if="divine && suggestion.ex >= divine" class="muted small">{{ $t('({v} ex)', { v: fmtEx(suggestion.ex) }) }}</span>
+            <span class="grow"></span>
+            <span :class="['badge', 'conf', suggestion.confidence]">{{ CONFIDENCE[suggestion.confidence] }}</span>
           </div>
+          <p v-if="suggestion.fast < suggestion.ex" class="small" style="margin: 2px 0 0">{{ $t('Para vender rápido: {v}', { v: fmtValue(suggestion.fast) }) }}</p>
           <div v-if="bar" class="pbar">
             <div class="track"></div>
             <div
@@ -437,6 +648,7 @@ watch(
             {{ $t('Mediana de los') }} {{ suggestion.samples }} {{ $t('más baratos de otros vendedores (marcados ✓), de los') }} {{ total }} {{ $t('que cumplen los filtros.') }}
             <template v-if="listings.some((l) => l.own)"> {{ $t('Tus anuncios no cuentan.') }}</template>
           </p>
+          <p v-if="suggestion.suspects" class="small few">{{ $t('No cuento {n} muy por debajo del resto (marcados !): puede ser price fix o una ganga.', { n: suggestion.suspects }) }}</p>
           <p v-if="suggestion.samples < 3" class="small few">{{ $t('Hay muy pocos parecidos: tómalo como orientativo o afloja algún filtro.') }}</p>
         </div>
 
@@ -450,7 +662,7 @@ watch(
             @mouseleave="!pinned && (hover = null)"
             @click="togglePin($event, l)"
           >
-            <td class="ok">{{ l.used ? '✓' : '' }}</td>
+            <td class="ok"><span v-if="l.suspect" class="few" :title="$t('Muy por debajo del resto')">!</span>{{ l.used ? '✓' : '' }}</td>
             <td>
               <template v-if="l.price">
                 <b>{{ +l.price.amount.toFixed(2) }}</b> {{ l.price.currency }}
@@ -462,8 +674,35 @@ watch(
             <td class="muted">{{ l.account }} <span v-if="l.own" class="badge">{{ $t('tuyo') }}</span></td>
           </tr>
         </table>
+        <button v-if="listings.length && raw.length < ids.length" class="btn sm" style="margin-top: 6px" :disabled="loading" @click="more">{{ $t('Ver más anuncios') }}</button>
         <p v-if="listings.length" class="muted small">{{ $t('Pasa el ratón por un anuncio para compararlo con el tuyo; haz clic para dejarlo fijo.') }}</p>
         <p v-else-if="queryId && !loading" class="muted">{{ $t('Sin resultados. Prueba a desactivar filtros o bajar mínimos.') }}</p>
+
+        <details v-if="showRunes" class="misc" @toggle="openRunes">
+          <summary>{{ $t('Qué haría una runa') }}</summary>
+          <p class="muted small">{{ $t('Lo que sumaría cada runa en un engarce libre. Si el engarce ya tiene una, la pierdes.') }}</p>
+          <p v-if="augLoading" class="muted small">{{ $t('Cargando las runas…') }}</p>
+          <p v-if="augError" class="error">{{ augError }}</p>
+          <table v-if="runesShown.length" class="list aug">
+            <tr v-for="r in runesShown" :key="r.name">
+              <td>{{ $gn(r.name) }}<div v-for="(l, i) in r.lines" :key="i" class="muted small">{{ $gm(l) }}</div></td>
+              <td><template v-if="r.effect">{{ r.effect.label }} {{ show(r.effect.from) }} → <b>{{ show(r.effect.to) }}</b></template></td>
+              <td class="muted">{{ r.ex ? fmtValue(r.ex) : '' }}</td>
+            </tr>
+          </table>
+          <button v-if="runeList.length > 12" class="btn sm ghost" @click="allRunes = !allRunes">{{ allRunes ? $t('Ver menos') : $t('Ver todas ({n})', { n: runeList.length }) }}</button>
+        </details>
+        <details v-if="catalysts.length" class="misc">
+          <summary>{{ $t('Qué haría un catalizador') }}</summary>
+          <p class="muted small">{{ $t('Tus mods con un 20 % de calidad de cada catalizador. Es un cálculo aproximado.') }}</p>
+          <table class="list aug">
+            <tr v-for="c in catalysts" :key="c.name">
+              <td>{{ $gn(c.name) }}</td>
+              <td><div v-for="(l, i) in c.lines" :key="i" class="small">{{ l }}</div></td>
+              <td class="muted">{{ c.ex ? $t('{v} cada uno', { v: fmtValue(c.ex) }) : '' }}</td>
+            </tr>
+          </table>
+        </details>
       </template>
     </template>
 
@@ -556,6 +795,13 @@ label.row { gap: 5px; cursor: pointer; }
 .pbar .edge.lo { left: 0; }
 .pbar .edge.hi { right: 0; }
 .list tr { cursor: pointer; }
+.list.aug tr { cursor: default; }
+.txt.pick { cursor: pointer; }
+.past { display: flex; gap: 10px; align-items: center; width: 100%; padding: 5px 4px; background: none; border: 0; border-bottom: 1px solid var(--line); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.past:hover { background: rgba(201, 162, 75, 0.1); }
+.conf.high { color: var(--good); }
+.conf.medium { color: #e8c873; }
+.conf.low { color: #e0a85f; }
 .list tr.own { opacity: 0.5; }
 .list tr.pinned td { background: rgba(201, 162, 75, 0.12); }
 .list .ok { width: 14px; color: var(--good); }

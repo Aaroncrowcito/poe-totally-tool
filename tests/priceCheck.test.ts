@@ -146,12 +146,12 @@ Adds 2 to 40 Lightning Damage (rune)
     expect(it.aps).toBe(1.2)
     expect(it.damage).toEqual({ physical: [40, 80], elemental: [[5, 55]] })
     const p = itemProps(it)
-    // Físico 60 × (100+100+20)/(100+100+10) × 1.2 = 75.4 ; elemental 30 × 1.2 = 36
-    expect(p.pdps).toBe(75.4)
+    // La calidad multiplica aparte: físico 60 × 1,2/1,1 × 1.2 = 78.5 ; elemental 30 × 1.2 = 36
+    expect(p.pdps).toBe(78.5)
     expect(p.edps).toBe(36)
-    expect(p.dps).toBe(111.4)
+    expect(p.dps).toBe(114.5)
     const props = draftPropFilters(it)
-    expect(props.find((x) => x.key === 'dps')).toMatchObject({ enabled: true, min: 100 })
+    expect(props.find((x) => x.key === 'dps')).toMatchObject({ enabled: true, min: 103 })
     expect(props.find((x) => x.key === 'rune_sockets')).toMatchObject({ enabled: true, min: 2 })
     const f = draftStatFilters(it, null)
     expect(f.filter((x) => x.foldedInto === 'DPS').map((x) => x.label)).toEqual([
@@ -160,13 +160,13 @@ Adds 2 to 40 Lightning Damage (rune)
       '10% increased Attack Speed',
     ])
     const q: any = buildTradeQuery(it, f, { status: 'securable', useBaseType: true, props })
-    expect(q.query.filters.equipment_filters.filters).toEqual({ dps: { min: 100 }, rune_sockets: { min: 2 } })
+    expect(q.query.filters.equipment_filters.filters).toEqual({ dps: { min: 103 }, rune_sockets: { min: 2 } })
   })
 
   it('armadura: defensa al 20 % de calidad', () => {
     const it = parseItem(ARMOUR)
-    // 600 × (100+50+20)/(100+50+0) = 680
-    expect(itemProps(it).ar).toBe(680)
+    // 600 × 1,2 = 720 (comprobado con anuncios reales: 853 -> 1024)
+    expect(itemProps(it).ar).toBe(720)
     const f = draftStatFilters(it, null)
     expect(f.find((x) => x.label === '50% increased Armour')?.foldedInto).toBe('Defensas')
   })
@@ -199,6 +199,6 @@ Adds 2 to 40 Lightning Damage (rune)
       { 'Exalted Orb': 1 },
     )
     expect(list[0]).toMatchObject({ own: true, used: false })
-    expect(suggestedPrice(list)).toEqual({ ex: 10, samples: 4 }) // 5, 10, 20, 30 -> mediana baja 10
+    expect(suggestedPrice(list)).toMatchObject({ ex: 10, fast: 5, samples: 4 }) // 5, 10, 20, 30 -> mediana baja 10
   })
 })

@@ -41,20 +41,30 @@ class RateLimiter {
 
   private async waitTurn(policy: string) {
     for (;;) {
-      const now = Date.now()
-      let waitMs = Math.max(0, this.blockedUntil - now)
-      const hist = this.history.get(policy) ?? []
-      for (const rule of this.rules.get(policy) ?? []) {
-        const windowStart = now - rule.periodSec * 1000
-        const inWindow = hist.filter((t) => t > windowStart)
-        // Margen de 1 petición para no rozar el límite.
-        if (inWindow.length >= Math.max(1, rule.max - 1)) {
-          waitMs = Math.max(waitMs, inWindow[0] + rule.periodSec * 1000 - now + 50)
-        }
-      }
+      const waitMs = this.waitMs(policy)
       if (waitMs <= 0) return
       await new Promise((r) => setTimeout(r, Math.min(waitMs, 5000)))
     }
+  }
+
+  /** Lo que falta para poder hacer otra petición sin pasarse del límite. */
+  private waitMs(policy: string): number {
+    const now = Date.now()
+    let waitMs = Math.max(0, this.blockedUntil - now)
+    const hist = this.history.get(policy) ?? []
+    for (const rule of this.rules.get(policy) ?? []) {
+      const windowStart = now - rule.periodSec * 1000
+      const inWindow = hist.filter((t) => t > windowStart)
+      // Margen de 1 petición para no rozar el límite.
+      const max = Math.max(1, rule.max - 1)
+      if (inWindow.length >= max) waitMs = Math.max(waitMs, inWindow[inWindow.length - max] + rule.periodSec * 1000 - now + 50)
+    }
+    return waitMs
+  }
+
+  /** Segundos de espera de la búsqueda y de los anuncios, para enseñar la cuenta atrás. */
+  get waitSeconds() {
+    return Math.ceil(Math.max(this.waitMs('search'), this.waitMs('fetch')) / 1000)
   }
 
   private record(policy: string) {
@@ -134,6 +144,8 @@ function cached<T>(key: string, fn: () => Promise<T>): Promise<T> {
 export const tradeApi = {
   leagues: () => cached('leagues', () => request<{ result: any[] }>('data', '/data/leagues')),
   stats: () => cached('stats', () => request<{ result: any[] }>('data', '/data/stats')),
+  items: () => cached('items', () => request<{ result: any[] }>('data', '/data/items')),
+  waitSeconds: () => limiter.waitSeconds,
   static: () => cached('static', () => request<{ result: any[] }>('data', '/data/static')),
 
   search: (league: string, body: unknown) =>

@@ -1,7 +1,7 @@
 // Datos de trade compartidos por los paneles (se piden una vez por sesión).
 
 import { api, game, state, updateSettings } from './store'
-import { buildStatIndex, type StatIndex, type TradeStaticGroup } from '../../shared/trade'
+import { buildItemIndex, buildStatIndex, type ItemIndex, type StatIndex, type TradeStaticGroup } from '../../shared/trade'
 
 let statIndex: Promise<StatIndex> | null = null
 let staticGroups: Promise<TradeStaticGroup[]> | null = null
@@ -11,6 +11,13 @@ export function getStatIndex() {
   statIndex ??= api.trade.stats().then((r: any) => buildStatIndex(r.result))
   statIndex.catch(() => (statIndex = null))
   return statIndex
+}
+
+let itemIndex: Promise<ItemIndex> | null = null
+export function getItemIndex() {
+  itemIndex ??= api.trade.items().then((r: any) => buildItemIndex(r.result))
+  itemIndex.catch(() => (itemIndex = null))
+  return itemIndex
 }
 
 export function getStatic() {
