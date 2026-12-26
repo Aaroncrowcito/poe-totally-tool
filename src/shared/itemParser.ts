@@ -154,7 +154,7 @@ export function parseItem(rawText: string): ParsedItem {
     item.baseType = nameLines[0] ?? ''
   }
 
-  let pendingAffix: { affix?: 'prefix' | 'suffix'; tier?: number; name?: string; tags?: string[]; idx: number } | null = null
+  let pendingAffix: { affix?: 'prefix' | 'suffix'; tier?: number; name?: string; tags?: string[]; implicit?: boolean; idx: number } | null = null
   let headers = 0
 
   for (const section of sections.slice(1)) {
@@ -169,7 +169,7 @@ export function parseItem(rawText: string): ParsedItem {
         const tierMatch = /(?:Tier|Rank):\s*(\d+)/i.exec(line)
         const nameMatch = /"([^"]+)"/.exec(line)
         const tags = /[—–]\s*([^}]*?)\s*(?:[—–][^}]*)?\}/.exec(line)?.[1].split(',').map((t) => t.trim().toLowerCase()).filter(Boolean)
-        pendingAffix = { affix, tier: tierMatch ? Number(tierMatch[1]) : undefined, name: nameMatch?.[1], tags, idx: ++headers }
+        pendingAffix = { affix, tier: tierMatch ? Number(tierMatch[1]) : undefined, name: nameMatch?.[1], tags, implicit: /Implicit Modifier/i.test(line), idx: ++headers }
         sectionHasMods = true
         continue
       }
@@ -245,7 +245,7 @@ export function parseItem(rawText: string): ParsedItem {
 
       // Línea de modificador.
       const sourceMatch = SOURCE_SUFFIX.exec(line)
-      const source = (sourceMatch?.[1].toLowerCase() as ModSource | undefined) ?? 'explicit'
+      const source = (sourceMatch?.[1].toLowerCase() as ModSource | undefined) ?? (pendingAffix?.implicit ? 'implicit' : 'explicit')
       const cleaned = normaliseNumberText(line.replace(SOURCE_SUFFIX, ''))
       if (!/[a-z]/i.test(cleaned)) continue
       const { template, values } = toTemplate(cleaned)
@@ -260,6 +260,12 @@ export function parseItem(rawText: string): ParsedItem {
         if (pendingAffix.tags?.length) mod.tags = pendingAffix.tags
       }
       sectionMods.push(mod)
+    }
+
+    // Implícitos de varias líneas (tablillas): el juego pone "(implicit)" solo en la última.
+    for (let i = sectionMods.length - 2; i >= 0; i--) {
+      const [m, next] = [sectionMods[i], sectionMods[i + 1]]
+      if (next.source === 'implicit' && m.source === 'explicit' && m.header === next.header) m.source = 'implicit'
     }
 
     // Una sección solo cuenta como mods si tiene cabeceras { } o líneas con números/sufijos,

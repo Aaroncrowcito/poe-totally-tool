@@ -105,6 +105,40 @@ Map has 38% increased Magic Monsters`)
     expect(q.stats[0].filters).toContainEqual({ id: 'pseudo.pseudo_number_of_uses_remaining', value: { min: 9 }, disabled: false })
   })
 
+  it('tablillas: mods en singular en trade e implícito de dos líneas', () => {
+    const index = buildStatIndex([{ id: 'x', label: 'x', entries: [
+      { id: 'explicit.stat_2323782229', type: 'explicit', text: 'Slaying Rare Monsters in Area pauses the Delirium Mirror Timer for 1 second' },
+      { id: 'explicit.stat_2323782229', type: 'explicit', text: 'Slaying Rare Monsters in Map pauses the Delirium Mirror Timer for 1 second' },
+      { id: 'explicit.stat_395808938', type: 'explicit', text: 'Map contains an additional Essence' },
+      { id: 'explicit.stat_1', type: 'explicit', text: 'Map contains an additional Shrine' },
+      { id: 'explicit.stat_2', type: 'explicit', text: 'Map contains an additional Shrine' },
+      { id: 'implicit.stat_3879011313', type: 'implicit', text: 'Adds a Mirror of Delirium to a Map \n# use remaining' },
+    ] }] as any)
+    for (const head of ['', '{ Implicit Modifier }\n']) for (const tail of ['', ' (implicit)']) {
+      if (!head && !tail) continue
+      const it = parseItem(`Item Class: Tablet
+Rarity: Magic
+Delirium Tablet of Freeze Time
+--------
+Item Level: 80
+--------
+${head}Adds a Mirror of Delirium to a Map
+10 uses remaining${tail}
+--------
+{ Suffix Modifier "of Freeze Time" (Tier: 1) }
+Slaying Rare Monsters in Map pauses the Delirium Mirror Timer for 5(3-5) seconds
+Map contains 2 additional Essences
+Map contains 2 additional Shrines`)
+      const rows = draftStatFilters(it, index).filter((f) => f.mod)
+      const row = (t: string) => rows.find((f) => f.label.includes(t))!
+      expect(row('Adds a Mirror')).toMatchObject({ stat: { id: 'implicit.stat_3879011313' }, enabled: false })
+      expect(row('pauses')).toMatchObject({ stat: { id: 'explicit.stat_2323782229' }, enabled: true, min: 4 })
+      expect(row('Essences').stat?.id).toBe('explicit.stat_395808938')
+      // Dos stats con el mismo texto: no se adivina.
+      expect(row('Shrines').stat).toBeUndefined()
+    }
+  })
+
   it('base normal: rareza normal, nivel hasta 82 y sin defensas', () => {
     const base = `Item Class: Body Armours
 Rarity: Normal

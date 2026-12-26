@@ -85,6 +85,15 @@ export function normaliseStatText(text: string): string {
     .toLowerCase()
 }
 
+/** Trade escribe algunos mods en singular y sin "#" ("for 1 second", "an additional Shrine"). */
+const SINGULAR = /\b(?:1|an additional)\b/i
+/** Texto sin distinguir singular y plural, con "1" y "an additional" como número. */
+const looseStatText = (text: string) =>
+  normaliseStatText(text.replace(/\ban additional\b/gi, '# additional').replace(/\b1\b/g, '#'))
+    .replace(/\b([a-z]+)ies\b/g, '$1y')
+    .replace(/\b([a-z]+(?:ch|sh|x|ss))es\b/g, '$1')
+    .replace(/\b([a-z]{2,}[^s\W])s\b/g, '$1')
+
 export function buildStatIndex(groups: TradeStatGroup[]): StatIndex {
   const index: StatIndex = new Map()
   for (const group of groups) {
@@ -95,6 +104,10 @@ export function buildStatIndex(groups: TradeStatGroup[]): StatIndex {
         const list = index.get(key) ?? []
         list.push(entry)
         index.set(key, list)
+        if (SINGULAR.test(line)) {
+          const loose = `~${entry.type}|${looseStatText(line)}`
+          index.set(loose, [...(index.get(loose) ?? []), entry])
+        }
       }
     }
   }
@@ -120,6 +133,11 @@ export function findStat(
     return (
       candidates.find((c) => /\(Local\)/i.test(c.text) === wantsLocal) ?? candidates[0]
     )
+  }
+  // "for 5 seconds" es en trade "for 1 second". Si encajan varios stats distintos, no se adivina.
+  for (const type of mod.values.length ? tryTypes : []) {
+    const found = index.get(`~${type}|${looseStatText(mod.template)}`)
+    if (found && new Set(found.map((c) => c.id)).size === 1) return found[0]
   }
   return undefined
 }
